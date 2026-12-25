@@ -1,363 +1,498 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Muse 邀请码共享池：本批 2 个可用邀请码，先到先得，有闲置码也欢迎放进来。" />
-    <meta property="og:title" content="Muse 邀请码共享池" />
-    <meta property="og:description" content="本批 2 个可用邀请码，先到先得。领码入口在这里。" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://su3679204.github.io/muse-pool/" />
-    <link rel="icon" href="data:," />
-    <title>Muse 邀请码共享池</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #edf1ee;
-        --surface: #ffffff;
-        --surface-2: #e2eae4;
-        --text: #14201b;
-        --dim: #54655c;
-        --border: #c9d6cc;
-        --accent: #0b6e5d;
-        --accent-strong: #085446;
-        --on-accent: #ffffff;
-        --stamp: #b45309;
-        --stamp-bg: #fdf0e0;
-        --radius: 16px;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0d1512;
-          --surface: #16211c;
-          --surface-2: #1d2c24;
-          --text: #e8f0ea;
-          --dim: #9db3a6;
-          --border: #2b3d33;
-          --accent: #2fbf9b;
-          --accent-strong: #2fbf9b;
-          --on-accent: #06231b;
-          --stamp: #f0b26b;
-          --stamp-bg: #2e2113;
-        }
-      }
-      * { box-sizing: border-box; }
-      html { -webkit-text-size-adjust: 100%; }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-        line-height: 1.6;
-        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
-      }
-      button, a.btn, summary { min-height: 44px; }
-      button { font: inherit; cursor: pointer; }
-      main { max-width: 680px; margin: 0 auto; padding: 20px 18px 48px; }
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="Muse 邀请码共享池：免费领码、放码、兑换反馈，不用登录。" />
+<meta property="og:title" content="Muse 邀请码共享池" />
+<meta property="og:description" content="免费领 Muse 邀请码，有闲置码也欢迎放进来。" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://su3679204.github.io/muse-pool/" />
+<link rel="icon" href="data:," />
+<title>Muse 邀请码共享池</title>
+<style>
+  :root{
+    color-scheme:light dark;
+    --bg:#f4f1ea; --surface:#fffdf8; --surface2:#ece7db; --text:#1d1a14; --dim:#6b6455;
+    --border:#ddd5c3; --accent:#0b6e5d; --accent-strong:#085446; --on-accent:#fff;
+    --warn-bg:#fdf0e0; --warn:#9a5a12; --radius:18px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#12100d; --surface:#1d1a15; --surface2:#29241c; --text:#f0eadd;
+      --dim:#a89e8a; --border:#3a342a; --accent:#2fbf9b; --accent-strong:#2fbf9b; --on-accent:#06231b;
+      --warn-bg:#2e2113; --warn:#f0b26b; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.65;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  main{max-width:720px;margin:0 auto;padding:22px 18px 56px}
+  button,input,textarea{font:inherit}
+  button{cursor:pointer;min-height:46px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .brand{font-weight:800;letter-spacing:.02em}
+  .brand span{color:var(--accent)}
+  .owner-link{color:var(--dim);text-decoration:none;font-size:14px}
+  .banner{display:none;margin:18px 0 0;padding:12px 16px;border-radius:var(--radius);
+    background:var(--warn-bg);color:var(--warn);font-size:14px;font-weight:600}
+  .banner.show{display:block}
+  h1{font-size:clamp(32px,8vw,46px);line-height:1.18;margin:30px 0 12px}
+  .lede{font-size:17px;color:var(--dim);margin:0 0 24px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 18px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;text-align:center}
+  .stat b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+  .stat span{font-size:13px;color:var(--dim)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin:14px 0}
+  .card h2{margin:0 0 6px;font-size:20px}
+  .card p.hint{margin:0 0 14px;color:var(--dim);font-size:14px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;
+    padding:11px 22px;font-weight:700;border:1.5px solid transparent;text-decoration:none}
+  .btn-primary{background:var(--accent);color:var(--on-accent);width:100%;min-height:56px;font-size:18px}
+  .btn-primary:active{background:var(--accent-strong)}
+  .btn-primary:disabled{opacity:.45;cursor:not-allowed}
+  .btn-ghost{background:transparent;color:var(--accent);border-color:var(--accent)}
+  .btn-small{padding:8px 16px;min-height:42px;font-size:14px}
+  .code-box{display:none;margin-top:16px;border:1.5px dashed var(--accent);border-radius:var(--radius);
+    padding:18px;text-align:center;background:var(--surface2)}
+  .code-box.show{display:block}
+  .code-box .label{font-size:13px;color:var(--dim);margin:0}
+  .code-box .code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:38px;
+    font-weight:800;letter-spacing:.24em;margin:6px 0 12px;word-break:break-all}
+  .feedback{display:none;margin-top:14px}
+  .feedback.show{display:block}
+  .feedback p{margin:0 0 10px;font-size:14px;color:var(--dim);text-align:center}
+  .feedback .row{display:flex;gap:8px;flex-wrap:wrap}
+  .feedback .row .btn{flex:1}
+  textarea,input[type=text],input[type=password]{width:100%;border:1.5px solid var(--border);border-radius:14px;
+    background:var(--bg);color:var(--text);padding:12px 14px}
+  textarea{min-height:76px;resize:vertical}
+  .submit-row{display:flex;gap:8px;margin-top:10px}
+  .submit-row .btn{flex:1}
+  .msg{display:none;margin-top:12px;font-size:14px;font-weight:600}
+  .msg.show{display:block}
+  .msg.err{color:#c0392b}
+  @media (prefers-color-scheme:dark){.msg.err{color:#ff9c8a}}
+  section.block{margin-top:38px}
+  section.block h2{font-size:20px;margin:0 0 14px}
+  .steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+  .steps li{display:flex;gap:14px;align-items:flex-start}
+  .step-no{flex-shrink:0;width:30px;height:30px;border-radius:50%;background:var(--surface2);
+    color:var(--accent);font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px}
+  .steps p{margin:0}.steps p span{display:block;color:var(--dim);font-size:14px}
+  details{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+    padding:6px 18px 14px;margin-bottom:10px}
+  summary{font-weight:700;padding:12px 0 6px;cursor:pointer;min-height:44px}
+  details p{color:var(--dim);margin:6px 0}
+  .recent{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .recent li{display:flex;justify-content:space-between;gap:12px;background:var(--surface);
+    border:1px solid var(--border);border-radius:14px;padding:10px 16px;font-size:14px}
+  .recent .masked{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.14em}
+  .recent time{color:var(--dim)}
+  .empty{color:var(--dim);font-size:14px}
+  footer{margin-top:44px;text-align:center;font-size:13px;color:var(--dim)}
+  footer a{color:var(--accent)}
+  .admin{display:none}
+  .admin.show{display:block}
+  .admin table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+  .admin th,.admin td{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left}
+  .hp{position:absolute;left:-9999px;opacity:0;height:0}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);
+    background:var(--text);color:var(--bg);padding:10px 20px;border-radius:999px;font-size:14px;
+    font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10;
+    width:max-content;max-width:calc(100vw - 40px);text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (max-width:520px){.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:24px}
+    .code-box .code{font-size:30px}.feedback .row{flex-direction:column}}
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <div class="brand">Muse <span>邀请码共享池</span></div>
+    <a class="owner-link" href="https://x.com/dashusu618" target="_blank" rel="noopener">池主 @dashusu618</a>
+  </div>
 
-      /* 池主操作条（上架到 GitHub Pages 后自动隐藏） */
-      .owner-bar {
-        border: 1.5px dashed var(--accent);
-        border-radius: var(--radius);
-        background: var(--surface);
-        padding: 14px 16px;
-        margin-bottom: 28px;
-      }
-      .owner-bar p { margin: 0 0 10px; font-size: 14px; color: var(--dim); }
-      .owner-bar p strong { color: var(--text); }
-      .owner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-      html.on-pages .owner-only { display: none; }
+  <div class="banner" id="banner"></div>
 
-      .btn {
-        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-        border-radius: 999px; padding: 10px 20px;
-        font-size: 16px; font-weight: 600; text-decoration: none;
-        border: 1.5px solid transparent;
-      }
-      .btn-primary { background: var(--accent); color: var(--on-accent); }
-      .btn-primary:active { background: var(--accent-strong); }
-      .btn-ghost { background: transparent; color: var(--accent); border-color: var(--accent); }
-      .btn-small { font-size: 14px; padding: 8px 16px; min-height: 40px; }
+  <h1>没邀请码？<br />从池子里领一个</h1>
+  <p class="lede">Muse 现在是邀请制。这里的码都是大家免费放进来的：领一个去开通，用完回来报一声结果；你手里有闲置码，也放进来帮下一个人。不用登录，不收钱。</p>
 
-      /* 头部 */
-      .kicker {
-        display: inline-block; font-size: 13px; font-weight: 600;
-        color: var(--stamp); background: var(--stamp-bg);
-        border-radius: 999px; padding: 3px 12px; margin: 0;
-      }
-      h1 { font-size: clamp(30px, 8vw, 42px); line-height: 1.2; margin: 14px 0 10px; letter-spacing: 0.01em; }
-      .lede { font-size: 17px; color: var(--dim); margin: 0 0 26px; }
-      .lede strong { color: var(--text); }
+  <div class="stats" aria-label="码池统计">
+    <div class="stat"><b id="statAvailable">—</b><span>个码可领</span></div>
+    <div class="stat"><b id="statSuccess">—</b><span>次兑换成功</span></div>
+    <div class="stat"><b id="statTotal">—</b><span>个码放进来过</span></div>
+  </div>
 
-      /* 票根式邀请码 */
-      .pool-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-      .pool-head .pool-count { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
-      .pool-head span { color: var(--dim); font-size: 14px; }
-      .tickets { display: grid; gap: 12px; margin: 0 0 8px; padding: 0; list-style: none; }
-      .ticket {
-        position: relative; display: flex; align-items: center; gap: 16px;
-        background: var(--surface); border: 1px solid var(--border);
-        border-radius: var(--radius); padding: 18px 20px;
-      }
-      .ticket-main { flex: 1; min-width: 0; }
-      .ticket-label { font-size: 12px; color: var(--dim); margin: 0 0 2px; }
-      .ticket-code {
-        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-        font-size: 30px; font-weight: 700; letter-spacing: 0.22em; margin: 0; line-height: 1.2;
-      }
-      .ticket-side {
-        width: 88px; flex-shrink: 0; text-align: center;
-        border-left: 1.5px dashed var(--border); padding-left: 16px;
-      }
-      .pill {
-        display: inline-block; font-size: 13px; font-weight: 700;
-        color: var(--on-accent); background: var(--accent);
-        border-radius: 999px; padding: 2px 12px;
-      }
-      .ticket-side p { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
-      .snapshot { font-size: 13px; color: var(--dim); margin: 10px 2px 0; }
-
-      /* 领码 */
-      .claim { margin-top: 28px; }
-      .claim .btn-primary { width: 100%; min-height: 56px; font-size: 18px; }
-      .claim-row { display: flex; gap: 8px; margin-top: 10px; }
-      .claim-row .btn { flex: 1; }
-      .claim-note { text-align: center; font-size: 13px; color: var(--dim); margin: 10px 0 0; }
-
-      /* 步骤与规矩 */
-      section.block { margin-top: 40px; }
-      h2 { font-size: 20px; margin: 0 0 14px; }
-      .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-      .steps li { display: flex; gap: 14px; align-items: flex-start; }
-      .step-no {
-        flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%;
-        background: var(--surface-2); color: var(--accent);
-        font-weight: 800; display: flex; align-items: center; justify-content: center;
-        font-size: 15px; margin-top: 2px;
-      }
-      .steps p { margin: 0; }
-      .steps p span { color: var(--dim); font-size: 14px; display: block; }
-      .rules { margin: 0; padding-left: 20px; color: var(--dim); }
-      .rules li { margin-bottom: 6px; }
-      .rules strong { color: var(--text); }
-
-      /* 池主上架说明 */
-      details.owner-guide {
-        margin-top: 44px; border: 1px solid var(--border); border-radius: var(--radius);
-        background: var(--surface); padding: 6px 18px 14px;
-      }
-      details.owner-guide summary {
-        font-weight: 700; padding: 12px 0 6px; cursor: pointer; list-style-position: outside;
-      }
-      .owner-guide ol { margin: 8px 0; padding-left: 22px; }
-      .owner-guide li { margin-bottom: 8px; }
-      .owner-guide code, .addr {
-        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-        font-size: 14px; background: var(--surface-2); border-radius: 6px; padding: 1px 6px;
-        word-break: break-all;
-      }
-      .copy-box {
-        background: var(--surface-2); border-radius: 12px; padding: 12px 14px;
-        font-size: 15px; margin: 10px 0;
-      }
-      .copy-box p { margin: 0 0 10px; }
-      footer { margin-top: 40px; text-align: center; font-size: 13px; color: var(--dim); }
-
-      .toast {
-        position: fixed; left: 50%; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-        transform: translateX(-50%) translateY(16px);
-        background: var(--text); color: var(--bg);
-        padding: 10px 20px; border-radius: 999px; font-size: 14px; font-weight: 600;
-        opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
-        width: max-content; max-width: calc(100vw - 40px); text-align: center; z-index: 10;
-      }
-      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-      @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
-      @media (max-width: 420px) {
-        .ticket-code { font-size: 24px; }
-        .ticket::before, .ticket::after { right: 92px; }
-        .ticket-side { width: 76px; padding-left: 12px; }
-        .claim-row { flex-direction: column; }
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <!-- 池主操作：下载本页传到 GitHub 仓库 muse-pool -->
-      <div class="owner-bar owner-only">
-        <p><strong>池主操作：</strong>下载下面这个 <code>index.html</code>，上传到你刚建的 GitHub 仓库 <strong>muse-pool</strong>，再开 Pages，免费地址就有了。步骤在页面最下面。</p>
-        <div class="owner-actions">
-          <button type="button" class="btn btn-primary btn-small" id="downloadBtn">下载 index.html</button>
-          <a class="btn btn-ghost btn-small" href="https://github.com/su3679204/muse-pool" target="_blank" rel="noopener">打开仓库 muse-pool</a>
-        </div>
+  <div class="card">
+    <h2>领一个码</h2>
+    <p class="hint">点下面按钮，系统从池子里给你挑一个。一次领一个，领到尽快用。</p>
+    <button type="button" class="btn btn-primary" id="claimBtn">领邀请码</button>
+    <div class="code-box" id="codeBox">
+      <p class="label">你的邀请码</p>
+      <p class="code" id="codeText"></p>
+      <button type="button" class="btn btn-ghost btn-small" id="copyCodeBtn">复制邀请码</button>
+    </div>
+    <div class="feedback" id="feedbackBox">
+      <p>去 Muse 里填完后，回来点一下结果，帮后面的人排雷：</p>
+      <div class="row">
+        <button type="button" class="btn btn-ghost" data-result="success">兑换成功</button>
+        <button type="button" class="btn btn-ghost" data-result="fail">这个码失效了</button>
+        <button type="button" class="btn btn-ghost" data-result="return">没用上，放回去</button>
       </div>
+    </div>
+    <p class="msg" id="claimMsg" role="status"></p>
+  </div>
 
-      <p class="kicker">邀请制 · 本批 2 个名额</p>
-      <h1>Muse 邀请码共享池</h1>
-      <p class="lede">Muse 是邀请制的个人 AI 助手，没码开通不了。池主往池子里放了 <strong>2 个可用邀请码</strong>，谁先来谁先领，领完为止。有闲置码的，也欢迎放进来帮下一个人。</p>
+  <div class="card">
+    <h2>放一个码进来</h2>
+    <p class="hint">把邀请码粘进来就行，粘整段邀请文字也可以，系统会自动认。重复的码不会重复入池。</p>
+    <label class="hp">不要填这一项<input type="text" id="hpField" tabindex="-1" autocomplete="off" /></label>
+    <textarea id="submitText" placeholder="例如：ABC123，或者把整段邀请文字粘进来"></textarea>
+    <div class="submit-row">
+      <button type="button" class="btn btn-primary" id="submitBtn" style="min-height:50px;font-size:16px">放进池子</button>
+    </div>
+    <p class="msg" id="submitMsg" role="status"></p>
+  </div>
 
-      <div class="pool-head">
-        <span class="pool-count">2</span>
-        <span>个码现在能领<br />打码显示，领到才给全文</span>
-      </div>
+  <section class="block">
+    <h2>怎么用</h2>
+    <ol class="steps">
+      <li><span class="step-no">1</span><p>领码<span>点「领邀请码」，复制拿到的 6 位码。</span></p></li>
+      <li><span class="step-no">2</span><p>去 Muse 兑换<span>按 Muse 应用里的提示填进去开通。</span></p></li>
+      <li><span class="step-no">3</span><p>回来反馈 + 传下去<span>成功还是失效都点一下；开通后你也会有自己的邀请码，放回池子帮下一个人。</span></p></li>
+    </ol>
+  </section>
 
-      <ul class="tickets">
-        <li class="ticket">
-          <div class="ticket-main">
-            <p class="ticket-label">邀请码 ① · 池主放的</p>
-            <p class="ticket-code">RR***5</p>
-          </div>
-          <div class="ticket-side">
-            <span class="pill">可用</span>
-            <p>先到先得</p>
-          </div>
-        </li>
-        <li class="ticket">
-          <div class="ticket-main">
-            <p class="ticket-label">邀请码 ② · 池主放的</p>
-            <p class="ticket-code">80***N</p>
-          </div>
-          <div class="ticket-side">
-            <span class="pill">可用</span>
-            <p>先到先得</p>
-          </div>
-        </li>
-      </ul>
-      <p class="snapshot">数量截至 2026 年 12 月 25 日中午，以池主回复为准。</p>
+  <section class="block">
+    <h2>最近兑换成功</h2>
+    <ul class="recent" id="recentList"></ul>
+    <p class="empty" id="recentEmpty">还没有记录，等第一个好消息。</p>
+  </section>
 
-      <div class="claim">
-        <a class="btn btn-primary" href="https://x.com/dashusu618" target="_blank" rel="noopener">去 X 私信池主领码</a>
-        <div class="claim-row">
-          <button type="button" class="btn btn-ghost" id="copyDmBtn">复制领码话术</button>
-          <button type="button" class="btn btn-ghost" id="copyAddrBtn">复制本页地址</button>
-        </div>
-        <p class="claim-note">池主 X：@dashusu618 · 私信暗号「Muse 邀请码」</p>
-      </div>
+  <section class="block">
+    <h2>常见问题</h2>
+    <details>
+      <summary>领到的码一定能用吗？</summary>
+      <p>不保证。码是大家自愿分享的，可能已经到了使用上限。失效了就点「这个码失效了」反馈，再领一个；失败两次的码系统会自动下架。</p>
+    </details>
+    <details>
+      <summary>要付钱吗？要登录吗？</summary>
+      <p>都不要。池子免费开放，谁跟你要钱买码都别给。</p>
+    </details>
+    <details>
+      <summary>池子空了怎么办？</summary>
+      <p>说明暂时没人放码。晚点再来看看，或者去 X 找池主问问；你开通后有闲置码，也欢迎放进来。</p>
+    </details>
+    <details>
+      <summary>我放的码会被谁看到？</summary>
+      <p>页面上只显示打码后的样子，完整码只发给点领取的那个人。</p>
+    </details>
+  </section>
 
-      <section class="block">
-        <h2>怎么领</h2>
-        <ol class="steps">
-          <li>
-            <span class="step-no">1</span>
-            <p>私信池主<span>点上面的按钮去 X，发暗号「Muse 邀请码」，或者复制领码话术粘过去。</span></p>
-          </li>
-          <li>
-            <span class="step-no">2</span>
-            <p>拿到完整邀请码<span>池子里还有码的话，池主会把全文发你。一次只发一个，别囤。</span></p>
-          </li>
-          <li>
-            <span class="step-no">3</span>
-            <p>开通后回一句<span>兑换成功还是已失效，都回来报一声，池子好更新数量，不让后面的人白等。</span></p>
-          </li>
-        </ol>
-      </section>
+  <div class="card admin" id="adminCard">
+    <h2>池主管理</h2>
+    <p class="hint">输入池主口令后可批量放码、看码列表、下架或恢复。口令只存在你这台设备浏览器里。</p>
+    <input type="password" id="adminToken" placeholder="池主口令" autocomplete="off" />
+    <textarea id="adminCodes" placeholder="批量放码：一行一个，也可以粘整段邀请文字" style="margin-top:10px"></textarea>
+    <div class="submit-row">
+      <button type="button" class="btn btn-ghost" id="adminSeedBtn">批量放码</button>
+      <button type="button" class="btn btn-ghost" id="adminListBtn">查看码列表</button>
+    </div>
+    <p class="msg" id="adminMsg" role="status"></p>
+    <div id="adminTable"></div>
+  </div>
 
-      <section class="block">
-        <h2>池子规矩</h2>
-        <ul class="rules">
-          <li><strong>一人一码</strong>，领到就尽快用，别占着不用。</li>
-          <li><strong>失效的码别再传</strong>，发现失效回来告诉池主。</li>
-          <li><strong>有闲置码欢迎放进来</strong>，私信池主就行，放码的人会在池子里留名。</li>
-          <li>码是免费分享的，<strong>谁跟你要钱都别给</strong>。</li>
-        </ul>
-      </section>
+  <footer>
+    池主 <a href="https://x.com/dashusu618" target="_blank" rel="noopener">@dashusu618</a> · 码免费分享，先到先得<br />
+    <button type="button" class="btn btn-ghost btn-small" id="copyAddrBtn" style="margin-top:12px">复制本页地址分享给朋友</button>
+  </footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-      <details class="owner-guide owner-only">
-        <summary>池主：上架到免费域名（GitHub Pages）</summary>
-        <ol>
-          <li>点页面最上面的「下载 index.html」，把文件存到电脑。</li>
-          <li>打开仓库 <code>github.com/su3679204/muse-pool</code>，点「添加文件 → 上传文件」（Add file → Upload files），把 <code>index.html</code> 拖进去，点绿色按钮提交（Commit changes）。</li>
-          <li>点仓库顶部的「设置」（Settings），左边找到「页面」（Pages）。</li>
-          <li>在 Branch 那里选 <code>main</code>，文件夹选 <code>/ (root)</code>，点 Save。</li>
-          <li>等 1–2 分钟，打开 <span class="addr">su3679204.github.io/muse-pool/</span>，能看到这页就是上架成功。这个地址以后就固定了，发 X 引流就发它。</li>
-        </ol>
-        <p>上架后这条「池主」说明和顶部操作条会自动隐藏，访客只看到领码页。码领完或数量变了，跟 Muse 说一声，改好重新下载上传覆盖就行，别自己改代码。</p>
-        <div class="copy-box">
-          <p id="xPostText">Muse 邀请码共享池开了，本批放 2 个码，先到先得。领码入口：https://su3679204.github.io/muse-pool/ 有闲置码的也欢迎放进来，帮下一个人。</p>
-          <button type="button" class="btn btn-ghost btn-small" id="copyPostBtn">复制这条 X 文案</button>
-        </div>
-      </details>
+<script>
+(function () {
+  "use strict";
+  // ===== 部署时只改这一行：填 Cloudflare Worker 的地址，例如 https://muse-pool-api.xxx.workers.dev
+  var API_BASE = "";
+  // ============================================================
 
-      <footer>池主 @dashusu618 · 码免费分享，先到先得</footer>
-    </main>
+  var params = new URLSearchParams(location.search);
+  var DEMO = params.get("demo") === "1";
+  var ADMIN = params.get("admin") === "1";
+  var PAGE_URL = "https://su3679204.github.io/muse-pool/";
 
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  var $ = function (id) { return document.getElementById(id); };
+  var banner = $("banner"), toast = $("toast"), toastTimer = null;
 
-    <script>
-      (function () {
-        // 上架到 GitHub Pages 后，隐藏池主操作区，访客只看到领码页
-        if (/\.github\.io$/i.test(location.hostname)) {
-          document.documentElement.classList.add("on-pages");
-        }
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2400);
+  }
+  function copyText(text, okMsg) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); showToast(okMsg); }
+      catch (e) { showToast("复制不了，长按文字手动复制"); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { showToast(okMsg); }, fallback);
+    } else fallback();
+  }
+  function setMsg(el, text, isErr) {
+    el.textContent = text || "";
+    el.classList.toggle("show", !!text);
+    el.classList.toggle("err", !!isErr);
+  }
+  function mask(code) { return code.slice(0, 2) + "••" + code.slice(-2); }
+  function extractCode(text) {
+    var tokens = String(text || "").toUpperCase().match(/[A-Z0-9]{6}/g) || [];
+    var mixed = tokens.filter(function (t) { return /[A-Z]/.test(t) && /[0-9]/.test(t); });
+    return mixed[0] || tokens[0] || null;
+  }
 
-        var toast = document.getElementById("toast");
-        var toastTimer = null;
-        function showToast(msg) {
-          toast.textContent = msg;
-          toast.classList.add("show");
-          clearTimeout(toastTimer);
-          toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2400);
-        }
+  // ---------- 数据层：正式走 Worker API，?demo=1 走本机演示 ----------
+  var demoStore = {
+    load: function () {
+      try {
+        var raw = localStorage.getItem("muse-pool-demo");
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      var seed = { codes: [
+        { id: 1, code: "TST001", success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 },
+        { id: 2, code: "TST002", success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 },
+        { id: 3, code: "TST003", success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 }
+      ], claims: {}, events: [], nextId: 4 };
+      this.save(seed);
+      return seed;
+    },
+    save: function (s) { try { localStorage.setItem("muse-pool-demo", JSON.stringify(s)); } catch (e) {} }
+  };
 
-        function copyText(text, okMsg) {
-          function fallback() {
-            var ta = document.createElement("textarea");
-            ta.value = text;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.select();
-            try {
-              document.execCommand("copy");
-              showToast(okMsg);
-            } catch (e) {
-              showToast("复制不了，长按文字手动复制");
-            }
-            document.body.removeChild(ta);
-          }
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(function () { showToast(okMsg); }, fallback);
-          } else {
-            fallback();
-          }
-        }
+  function demoApi(path, body) {
+    var s = demoStore.load();
+    function avail() { return s.codes.filter(function (c) { return !c.disabled && c.fail < 2; }); }
+    var out;
+    if (path === "/api/stats") {
+      out = { available: avail().length, submitted_total: s.codes.length,
+        success_total: s.events.filter(function (e) { return e.type === "success"; }).length,
+        claim_total: Object.keys(s.claims).length,
+        recent: s.events.filter(function (e) { return e.type === "success"; }).slice(-8).reverse()
+          .map(function (e) { return { masked: e.masked, at: e.at }; }) };
+    } else if (path === "/api/claim") {
+      var list = avail();
+      if (!list.length) return Promise.reject(new Error("池子暂时空了，晚点再来看看"));
+      var pick = list[Math.floor(Math.random() * list.length)];
+      pick.claims++;
+      var token = "demo-" + Math.random().toString(36).slice(2) + Date.now();
+      s.claims[token] = { codeId: pick.id, feedback: null };
+      out = { code: pick.code, masked: mask(pick.code), claim_token: token };
+    } else if (path === "/api/submit") {
+      var code = extractCode(body.text);
+      if (!code) return Promise.reject(new Error("没认出邀请码，检查一下是不是 6 位字母数字"));
+      var dup = s.codes.some(function (c) { return c.code === code; });
+      if (!dup) s.codes.push({ id: s.nextId++, code: code, success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 });
+      out = { ok: true, masked: mask(code), duplicate: dup };
+    } else if (path === "/api/feedback") {
+      var cl = s.claims[body.claim_token];
+      if (!cl) return Promise.reject(new Error("反馈令牌无效"));
+      if (cl.feedback) return Promise.reject(new Error("已经反馈过了"));
+      cl.feedback = body.result;
+      var target = s.codes.filter(function (c) { return c.id === cl.codeId; })[0];
+      if (target && body.result === "success") {
+        target.success++;
+        s.events.push({ type: "success", masked: mask(target.code), at: Date.now() });
+      } else if (target && body.result === "fail") {
+        target.fail++;
+        if (target.fail >= 2) target.disabled = 1;
+        s.events.push({ type: "fail", masked: mask(target.code), at: Date.now() });
+      }
+      out = { ok: true };
+    } else if (path === "/api/admin/seed") {
+      var added = 0, dupN = 0, bad = 0;
+      (body.codes || []).forEach(function (raw) {
+        var c = extractCode(raw);
+        if (!c) { bad++; return; }
+        if (s.codes.some(function (x) { return x.code === c; })) { dupN++; return; }
+        s.codes.push({ id: s.nextId++, code: c, success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 });
+        added++;
+      });
+      out = { ok: true, added: added, duplicate: dupN, invalid: bad };
+    } else if (path === "/api/admin/codes") {
+      out = { codes: s.codes.slice().reverse().map(function (c) {
+        return { id: c.id, masked: mask(c.code), success_count: c.success, fail_count: c.fail,
+          claim_count: c.claims, created_at: c.at, disabled: c.disabled };
+      }) };
+    } else if (path === "/api/admin/toggle") {
+      s.codes.forEach(function (c) { if (c.id === body.id) c.disabled = body.disabled ? 1 : 0; });
+      out = { ok: true };
+    } else {
+      return Promise.reject(new Error("接口不存在"));
+    }
+    demoStore.save(s);
+    return Promise.resolve(out);
+  }
 
-        document.getElementById("copyDmBtn").addEventListener("click", function () {
-          copyText("你好，我来领 Muse 邀请码，池子里还有吗？", "话术已复制，去 X 粘贴私信");
+  function api(path, body, adminToken) {
+    if (DEMO) return demoApi(path, body || {});
+    var opts = { method: body ? "POST" : "GET", headers: {} };
+    if (body) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    if (adminToken) opts.headers["x-admin-token"] = adminToken;
+    return fetch(API_BASE + path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || "请求失败，稍后再试");
+        return data;
+      });
+    });
+  }
+
+  // ---------- 页面逻辑 ----------
+  var currentClaim = null;
+  try {
+    var saved = localStorage.getItem("muse-pool-claim");
+    if (saved) currentClaim = JSON.parse(saved);
+  } catch (e) {}
+
+  function renderStats(st) {
+    $("statAvailable").textContent = st.available;
+    $("statSuccess").textContent = st.success_total;
+    $("statTotal").textContent = st.submitted_total;
+    var list = $("recentList");
+    list.innerHTML = "";
+    (st.recent || []).forEach(function (r) {
+      var li = document.createElement("li");
+      var left = document.createElement("span");
+      left.className = "masked"; left.textContent = r.masked;
+      var right = document.createElement("time");
+      right.textContent = new Date(r.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) + " 兑换成功";
+      li.appendChild(left); li.appendChild(right); list.appendChild(li);
+    });
+    $("recentEmpty").style.display = (st.recent && st.recent.length) ? "none" : "block";
+  }
+
+  function refreshStats() {
+    return api("/api/stats").then(renderStats).catch(function () {
+      $("statAvailable").textContent = "—";
+    });
+  }
+
+  function showClaim(claim) {
+    currentClaim = claim;
+    try { localStorage.setItem("muse-pool-claim", JSON.stringify(claim)); } catch (e) {}
+    $("codeText").textContent = claim.code;
+    $("codeBox").classList.add("show");
+    $("feedbackBox").classList.add("show");
+  }
+
+  $("claimBtn").addEventListener("click", function () {
+    var btn = this;
+    btn.disabled = true;
+    setMsg($("claimMsg"), "");
+    api("/api/claim", {}).then(function (got) {
+      showClaim(got);
+      showToast("领到了，复制去兑换吧");
+      refreshStats();
+    }).catch(function (e) {
+      setMsg($("claimMsg"), e.message, true);
+    }).then(function () { btn.disabled = false; });
+  });
+
+  $("copyCodeBtn").addEventListener("click", function () {
+    if (currentClaim) copyText(currentClaim.code, "邀请码已复制");
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("#feedbackBox [data-result]"), function (btn) {
+    btn.addEventListener("click", function () {
+      if (!currentClaim) return;
+      var result = btn.getAttribute("data-result");
+      api("/api/feedback", { claim_token: currentClaim.claim_token, result: result }).then(function () {
+        $("feedbackBox").classList.remove("show");
+        try { localStorage.removeItem("muse-pool-claim"); } catch (e) {}
+        if (result === "success") setMsg($("claimMsg"), "恭喜开通！有闲置码记得放回来帮下一个人。");
+        else if (result === "fail") setMsg($("claimMsg"), "已记录，这个码会少发给后面的人。你可以再领一个。");
+        else setMsg($("claimMsg"), "已放回池子，谢谢。");
+        currentClaim = null;
+        refreshStats();
+      }).catch(function (e) { setMsg($("claimMsg"), e.message, true); });
+    });
+  });
+
+  $("submitBtn").addEventListener("click", function () {
+    var text = $("submitText").value.trim();
+    if (!text) { setMsg($("submitMsg"), "先把邀请码粘进来", true); return; }
+    var btn = this; btn.disabled = true;
+    api("/api/submit", { text: text, website: $("hpField").value }).then(function (out) {
+      $("submitText").value = "";
+      setMsg($("submitMsg"), out.duplicate
+        ? "这个码池子里已经有了（" + out.masked + "），不用重复放。"
+        : "放进去了（" + out.masked + "），谢谢你帮下一个人！");
+      refreshStats();
+    }).catch(function (e) { setMsg($("submitMsg"), e.message, true); })
+      .then(function () { btn.disabled = false; });
+  });
+
+  $("copyAddrBtn").addEventListener("click", function () { copyText(PAGE_URL, "地址已复制"); });
+
+  // ---------- 池主管理（?admin=1） ----------
+  if (ADMIN) {
+    $("adminCard").classList.add("show");
+    try { $("adminToken").value = localStorage.getItem("muse-pool-admin") || ""; } catch (e) {}
+    var token = function () {
+      var t = $("adminToken").value.trim();
+      try { localStorage.setItem("muse-pool-admin", t); } catch (e) {}
+      return t;
+    };
+    $("adminSeedBtn").addEventListener("click", function () {
+      var lines = $("adminCodes").value.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (!lines.length) { setMsg($("adminMsg"), "先粘要放的码，一行一个", true); return; }
+      api("/api/admin/seed", { codes: lines }, token()).then(function (out) {
+        setMsg($("adminMsg"), "放码完成：新增 " + out.added + " 个，重复 " + out.duplicate + " 个，无效 " + out.invalid + " 个。");
+        $("adminCodes").value = "";
+        refreshStats();
+      }).catch(function (e) { setMsg($("adminMsg"), e.message, true); });
+    });
+    $("adminListBtn").addEventListener("click", function () {
+      api("/api/admin/codes", null, token()).then(function (out) {
+        var html = "<table><tr><th>码</th><th>成功</th><th>失败</th><th>被领</th><th>状态</th><th></th></tr>";
+        out.codes.forEach(function (c) {
+          html += "<tr><td>" + c.masked + "</td><td>" + c.success_count + "</td><td>" + c.fail_count +
+            "</td><td>" + c.claim_count + "</td><td>" + (c.disabled ? "已下架" : "可用") +
+            '</td><td><button type="button" class="btn btn-ghost btn-small" data-toggle="' + c.id +
+            '" data-disabled="' + (c.disabled ? 0 : 1) + '">' + (c.disabled ? "恢复" : "下架") + "</button></td></tr>";
         });
-        document.getElementById("copyAddrBtn").addEventListener("click", function () {
-          copyText("https://su3679204.github.io/muse-pool/", "地址已复制");
+        html += "</table>";
+        $("adminTable").innerHTML = html;
+        Array.prototype.forEach.call($("adminTable").querySelectorAll("[data-toggle]"), function (b) {
+          b.addEventListener("click", function () {
+            api("/api/admin/toggle",
+              { id: Number(b.getAttribute("data-toggle")), disabled: Number(b.getAttribute("data-disabled")) },
+              token()).then(function () { $("adminListBtn").click(); refreshStats(); })
+              .catch(function (e) { setMsg($("adminMsg"), e.message, true); });
+          });
         });
-        var postBtn = document.getElementById("copyPostBtn");
-        if (postBtn) {
-          postBtn.addEventListener("click", function () {
-            copyText(document.getElementById("xPostText").textContent.trim(), "X 文案已复制");
-          });
-        }
+      }).catch(function (e) { setMsg($("adminMsg"), e.message, true); });
+    });
+  }
 
-        var dlBtn = document.getElementById("downloadBtn");
-        if (dlBtn) {
-          dlBtn.addEventListener("click", function () {
-            var clone = document.documentElement.cloneNode(true);
-            clone.classList.remove("on-pages");
-            var t = clone.querySelector("#toast");
-            if (t) { t.textContent = ""; t.classList.remove("show"); }
-            var html = "<!doctype html>\n" + clone.outerHTML;
-            var blob = new Blob([html], { type: "text/html;charset=utf-8" });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement("a");
-            a.href = url;
-            a.download = "index.html";
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-            showToast("已下载 index.html，去仓库上传它");
-          });
-        }
-      })();
-    </script>
-  </body>
+  // ---------- 启动 ----------
+  if (DEMO) {
+    banner.textContent = "演示模式：数据只存在这台设备浏览器里，码是假的，仅供预览流程。正式版接后端后这里不会显示。";
+    banner.classList.add("show");
+    refreshStats();
+  } else if (!API_BASE) {
+    banner.textContent = "池子后端正在接通中，暂时领不了码。先去 X 私信池主 @dashusu618 领码，有闲置码也可以私信放进来。";
+    banner.classList.add("show");
+    $("claimBtn").disabled = true;
+    $("submitBtn").disabled = true;
+  } else {
+    refreshStats();
+    if (currentClaim && currentClaim.code) showClaim(currentClaim);
+  }
+})();
+</script>
+</body>
 </html>
