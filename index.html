@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Muse 邀请码共享池：本批 2 个可用邀请码，先到先得，有闲置码也欢迎放进来。" />
+    <meta property="og:title" content="Muse 邀请码共享池" />
+    <meta property="og:description" content="本批 2 个可用邀请码，先到先得。领码入口在这里。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://su3679204.github.io/muse-pool/" />
+    <link rel="icon" href="data:," />
+    <title>Muse 邀请码共享池</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #edf1ee;
+        --surface: #ffffff;
+        --surface-2: #e2eae4;
+        --text: #14201b;
+        --dim: #54655c;
+        --border: #c9d6cc;
+        --accent: #0b6e5d;
+        --accent-strong: #085446;
+        --on-accent: #ffffff;
+        --stamp: #b45309;
+        --stamp-bg: #fdf0e0;
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1512;
+          --surface: #16211c;
+          --surface-2: #1d2c24;
+          --text: #e8f0ea;
+          --dim: #9db3a6;
+          --border: #2b3d33;
+          --accent: #2fbf9b;
+          --accent-strong: #2fbf9b;
+          --on-accent: #06231b;
+          --stamp: #f0b26b;
+          --stamp-bg: #2e2113;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        line-height: 1.6;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, a.btn, summary { min-height: 44px; }
+      button { font: inherit; cursor: pointer; }
+      main { max-width: 680px; margin: 0 auto; padding: 20px 18px 48px; }
+
+      /* 池主操作条（上架到 GitHub Pages 后自动隐藏） */
+      .owner-bar {
+        border: 1.5px dashed var(--accent);
+        border-radius: var(--radius);
+        background: var(--surface);
+        padding: 14px 16px;
+        margin-bottom: 28px;
+      }
+      .owner-bar p { margin: 0 0 10px; font-size: 14px; color: var(--dim); }
+      .owner-bar p strong { color: var(--text); }
+      .owner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      html.on-pages .owner-only { display: none; }
+
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        border-radius: 999px; padding: 10px 20px;
+        font-size: 16px; font-weight: 600; text-decoration: none;
+        border: 1.5px solid transparent;
+      }
+      .btn-primary { background: var(--accent); color: var(--on-accent); }
+      .btn-primary:active { background: var(--accent-strong); }
+      .btn-ghost { background: transparent; color: var(--accent); border-color: var(--accent); }
+      .btn-small { font-size: 14px; padding: 8px 16px; min-height: 40px; }
+
+      /* 头部 */
+      .kicker {
+        display: inline-block; font-size: 13px; font-weight: 600;
+        color: var(--stamp); background: var(--stamp-bg);
+        border-radius: 999px; padding: 3px 12px; margin: 0;
+      }
+      h1 { font-size: clamp(30px, 8vw, 42px); line-height: 1.2; margin: 14px 0 10px; letter-spacing: 0.01em; }
+      .lede { font-size: 17px; color: var(--dim); margin: 0 0 26px; }
+      .lede strong { color: var(--text); }
+
+      /* 票根式邀请码 */
+      .pool-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+      .pool-head .pool-count { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
+      .pool-head span { color: var(--dim); font-size: 14px; }
+      .tickets { display: grid; gap: 12px; margin: 0 0 8px; padding: 0; list-style: none; }
+      .ticket {
+        position: relative; display: flex; align-items: center; gap: 16px;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 18px 20px;
+      }
+      .ticket-main { flex: 1; min-width: 0; }
+      .ticket-label { font-size: 12px; color: var(--dim); margin: 0 0 2px; }
+      .ticket-code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 30px; font-weight: 700; letter-spacing: 0.22em; margin: 0; line-height: 1.2;
+      }
+      .ticket-side {
+        width: 88px; flex-shrink: 0; text-align: center;
+        border-left: 1.5px dashed var(--border); padding-left: 16px;
+      }
+      .pill {
+        display: inline-block; font-size: 13px; font-weight: 700;
+        color: var(--on-accent); background: var(--accent);
+        border-radius: 999px; padding: 2px 12px;
+      }
+      .ticket-side p { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
+      .snapshot { font-size: 13px; color: var(--dim); margin: 10px 2px 0; }
+
+      /* 领码 */
+      .claim { margin-top: 28px; }
+      .claim .btn-primary { width: 100%; min-height: 56px; font-size: 18px; }
+      .claim-row { display: flex; gap: 8px; margin-top: 10px; }
+      .claim-row .btn { flex: 1; }
+      .claim-note { text-align: center; font-size: 13px; color: var(--dim); margin: 10px 0 0; }
+
+      /* 步骤与规矩 */
+      section.block { margin-top: 40px; }
+      h2 { font-size: 20px; margin: 0 0 14px; }
+      .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+      .steps li { display: flex; gap: 14px; align-items: flex-start; }
+      .step-no {
+        flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%;
+        background: var(--surface-2); color: var(--accent);
+        font-weight: 800; display: flex; align-items: center; justify-content: center;
+        font-size: 15px; margin-top: 2px;
+      }
+      .steps p { margin: 0; }
+      .steps p span { color: var(--dim); font-size: 14px; display: block; }
+      .rules { margin: 0; padding-left: 20px; color: var(--dim); }
+      .rules li { margin-bottom: 6px; }
+      .rules strong { color: var(--text); }
+
+      /* 池主上架说明 */
+      details.owner-guide {
+        margin-top: 44px; border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); padding: 6px 18px 14px;
+      }
+      details.owner-guide summary {
+        font-weight: 700; padding: 12px 0 6px; cursor: pointer; list-style-position: outside;
+      }
+      .owner-guide ol { margin: 8px 0; padding-left: 22px; }
+      .owner-guide li { margin-bottom: 8px; }
+      .owner-guide code, .addr {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 14px; background: var(--surface-2); border-radius: 6px; padding: 1px 6px;
+        word-break: break-all;
+      }
+      .copy-box {
+        background: var(--surface-2); border-radius: 12px; padding: 12px 14px;
+        font-size: 15px; margin: 10px 0;
+      }
+      .copy-box p { margin: 0 0 10px; }
+      footer { margin-top: 40px; text-align: center; font-size: 13px; color: var(--dim); }
+
+      .toast {
+        position: fixed; left: 50%; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(16px);
+        background: var(--text); color: var(--bg);
+        padding: 10px 20px; border-radius: 999px; font-size: 14px; font-weight: 600;
+        opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+        width: max-content; max-width: calc(100vw - 40px); text-align: center; z-index: 10;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+      @media (max-width: 420px) {
+        .ticket-code { font-size: 24px; }
+        .ticket::before, .ticket::after { right: 92px; }
+        .ticket-side { width: 76px; padding-left: 12px; }
+        .claim-row { flex-direction: column; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- 池主操作：下载本页传到 GitHub 仓库 muse-pool -->
+      <div class="owner-bar owner-only">
+        <p><strong>池主操作：</strong>下载下面这个 <code>index.html</code>，上传到你刚建的 GitHub 仓库 <strong>muse-pool</strong>，再开 Pages，免费地址就有了。步骤在页面最下面。</p>
+        <div class="owner-actions">
+          <button type="button" class="btn btn-primary btn-small" id="downloadBtn">下载 index.html</button>
+          <a class="btn btn-ghost btn-small" href="https://github.com/su3679204/muse-pool" target="_blank" rel="noopener">打开仓库 muse-pool</a>
+        </div>
+      </div>
+
+      <p class="kicker">邀请制 · 本批 2 个名额</p>
+      <h1>Muse 邀请码共享池</h1>
+      <p class="lede">Muse 是邀请制的个人 AI 助手，没码开通不了。池主往池子里放了 <strong>2 个可用邀请码</strong>，谁先来谁先领，领完为止。有闲置码的，也欢迎放进来帮下一个人。</p>
+
+      <div class="pool-head">
+        <span class="pool-count">2</span>
+        <span>个码现在能领<br />打码显示，领到才给全文</span>
+      </div>
+
+      <ul class="tickets">
+        <li class="ticket">
+          <div class="ticket-main">
+            <p class="ticket-label">邀请码 ① · 池主放的</p>
+            <p class="ticket-code">RR***5</p>
+          </div>
+          <div class="ticket-side">
+            <span class="pill">可用</span>
+            <p>先到先得</p>
+          </div>
+        </li>
+        <li class="ticket">
+          <div class="ticket-main">
+            <p class="ticket-label">邀请码 ② · 池主放的</p>
+            <p class="ticket-code">80***N</p>
+          </div>
+          <div class="ticket-side">
+            <span class="pill">可用</span>
+            <p>先到先得</p>
+          </div>
+        </li>
+      </ul>
+      <p class="snapshot">数量截至 2026 年 12 月 25 日中午，以池主回复为准。</p>
+
+      <div class="claim">
+        <a class="btn btn-primary" href="https://x.com/dashusu618" target="_blank" rel="noopener">去 X 私信池主领码</a>
+        <div class="claim-row">
+          <button type="button" class="btn btn-ghost" id="copyDmBtn">复制领码话术</button>
+          <button type="button" class="btn btn-ghost" id="copyAddrBtn">复制本页地址</button>
+        </div>
+        <p class="claim-note">池主 X：@dashusu618 · 私信暗号「Muse 邀请码」</p>
+      </div>
+
+      <section class="block">
+        <h2>怎么领</h2>
+        <ol class="steps">
+          <li>
+            <span class="step-no">1</span>
+            <p>私信池主<span>点上面的按钮去 X，发暗号「Muse 邀请码」，或者复制领码话术粘过去。</span></p>
+          </li>
+          <li>
+            <span class="step-no">2</span>
+            <p>拿到完整邀请码<span>池子里还有码的话，池主会把全文发你。一次只发一个，别囤。</span></p>
+          </li>
+          <li>
+            <span class="step-no">3</span>
+            <p>开通后回一句<span>兑换成功还是已失效，都回来报一声，池子好更新数量，不让后面的人白等。</span></p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="block">
+        <h2>池子规矩</h2>
+        <ul class="rules">
+          <li><strong>一人一码</strong>，领到就尽快用，别占着不用。</li>
+          <li><strong>失效的码别再传</strong>，发现失效回来告诉池主。</li>
+          <li><strong>有闲置码欢迎放进来</strong>，私信池主就行，放码的人会在池子里留名。</li>
+          <li>码是免费分享的，<strong>谁跟你要钱都别给</strong>。</li>
+        </ul>
+      </section>
+
+      <details class="owner-guide owner-only">
+        <summary>池主：上架到免费域名（GitHub Pages）</summary>
+        <ol>
+          <li>点页面最上面的「下载 index.html」，把文件存到电脑。</li>
+          <li>打开仓库 <code>github.com/su3679204/muse-pool</code>，点「添加文件 → 上传文件」（Add file → Upload files），把 <code>index.html</code> 拖进去，点绿色按钮提交（Commit changes）。</li>
+          <li>点仓库顶部的「设置」（Settings），左边找到「页面」（Pages）。</li>
+          <li>在 Branch 那里选 <code>main</code>，文件夹选 <code>/ (root)</code>，点 Save。</li>
+          <li>等 1–2 分钟，打开 <span class="addr">su3679204.github.io/muse-pool/</span>，能看到这页就是上架成功。这个地址以后就固定了，发 X 引流就发它。</li>
+        </ol>
+        <p>上架后这条「池主」说明和顶部操作条会自动隐藏，访客只看到领码页。码领完或数量变了，跟 Muse 说一声，改好重新下载上传覆盖就行，别自己改代码。</p>
+        <div class="copy-box">
+          <p id="xPostText">Muse 邀请码共享池开了，本批放 2 个码，先到先得。领码入口：https://su3679204.github.io/muse-pool/ 有闲置码的也欢迎放进来，帮下一个人。</p>
+          <button type="button" class="btn btn-ghost btn-small" id="copyPostBtn">复制这条 X 文案</button>
+        </div>
+      </details>
+
+      <footer>池主 @dashusu618 · 码免费分享，先到先得</footer>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        // 上架到 GitHub Pages 后，隐藏池主操作区，访客只看到领码页
+        if (/\.github\.io$/i.test(location.hostname)) {
+          document.documentElement.classList.add("on-pages");
+        }
+
+        var toast = document.getElementById("toast");
+        var toastTimer = null;
+        function showToast(msg) {
+          toast.textContent = msg;
+          toast.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2400);
+        }
+
+        function copyText(text, okMsg) {
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand("copy");
+              showToast(okMsg);
+            } catch (e) {
+              showToast("复制不了，长按文字手动复制");
+            }
+            document.body.removeChild(ta);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { showToast(okMsg); }, fallback);
+          } else {
+            fallback();
+          }
+        }
+
+        document.getElementById("copyDmBtn").addEventListener("click", function () {
+          copyText("你好，我来领 Muse 邀请码，池子里还有吗？", "话术已复制，去 X 粘贴私信");
+        });
+        document.getElementById("copyAddrBtn").addEventListener("click", function () {
+          copyText("https://su3679204.github.io/muse-pool/", "地址已复制");
+        });
+        var postBtn = document.getElementById("copyPostBtn");
+        if (postBtn) {
+          postBtn.addEventListener("click", function () {
+            copyText(document.getElementById("xPostText").textContent.trim(), "X 文案已复制");
+          });
+        }
+
+        var dlBtn = document.getElementById("downloadBtn");
+        if (dlBtn) {
+          dlBtn.addEventListener("click", function () {
+            var clone = document.documentElement.cloneNode(true);
+            clone.classList.remove("on-pages");
+            var t = clone.querySelector("#toast");
+            if (t) { t.textContent = ""; t.classList.remove("show"); }
+            var html = "<!doctype html>\n" + clone.outerHTML;
+            var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = "index.html";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+            showToast("已下载 index.html，去仓库上传它");
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
