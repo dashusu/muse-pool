@@ -8,7 +8,7 @@
 <meta property="og:title" content="Muse 邀请码共享池" />
 <meta property="og:description" content="免费领 Muse 邀请码，有闲置码也欢迎放进来。" />
 <meta property="og:type" content="website" />
-<meta property="og:url" content="https://su3679204.github.io/muse-pool/" />
+<meta property="og:url" content="https://dashusu.github.io/muse-pool/" />
 <link rel="icon" href="data:," />
 <title>Muse 邀请码共享池</title>
 <style>
@@ -95,6 +95,16 @@
   .admin.show{display:block}
   .admin table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
   .admin th,.admin td{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left}
+  .badge{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:700;
+    background:var(--surface2);color:var(--accent)}
+  .badge.hot{background:var(--accent);color:var(--on-accent)}
+  .queue{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .queue li{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--surface);
+    border:1px solid var(--border);border-radius:14px;padding:10px 14px;font-size:14px;flex-wrap:wrap}
+  .queue .pos{font-weight:800;color:var(--accent);min-width:44px}
+  .queue .masked{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.12em}
+  .queue .meta{color:var(--dim);font-size:13px}
+  .lookup-row{display:flex;gap:8px}.lookup-row input{flex:1}.lookup-row .btn{flex-shrink:0}
   .hp{position:absolute;left:-9999px;opacity:0;height:0}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);
     background:var(--text);color:var(--bg);padding:10px 20px;border-radius:999px;font-size:14px;
@@ -123,6 +133,8 @@
     <div class="stat"><b id="statTotal">—</b><span>个码放进来过</span></div>
   </div>
 
+  <p class="empty" id="statsExtra" style="margin:-6px 0 14px"></p>
+
   <div class="card">
     <h2>领一个码</h2>
     <p class="hint">点下面按钮，系统从池子里给你挑一个。一次领一个，领到尽快用。</p>
@@ -145,21 +157,35 @@
 
   <div class="card">
     <h2>放一个码进来</h2>
-    <p class="hint">把邀请码粘进来就行，粘整段邀请文字也可以，系统会自动认。重复的码不会重复入池。</p>
+    <p class="hint">把邀请码粘进来就行，粘整段邀请文字也可以，系统会自动认。重复的码不会重复入池。刚反馈过兑换结果的，你放的码自动获得 6 小时优先曝光，更容易被领走。</p>
     <label class="hp">不要填这一项<input type="text" id="hpField" tabindex="-1" autocomplete="off" /></label>
     <textarea id="submitText" placeholder="例如：ABC123，或者把整段邀请文字粘进来"></textarea>
     <div class="submit-row">
       <button type="button" class="btn btn-primary" id="submitBtn" style="min-height:50px;font-size:16px">放进池子</button>
     </div>
     <p class="msg" id="submitMsg" role="status"></p>
+    <p class="hint" id="priorityHint" style="display:none;margin-top:10px"></p>
   </div>
+
+  <section class="block">
+    <h2>排队进度（公开）</h2>
+    <p class="hint" style="color:var(--dim);font-size:14px;margin:0 0 12px">所有人都能看：码只打码显示，按被领概率排序。优先曝光中的码排最前。</p>
+    <div class="lookup-row">
+      <input type="text" id="lookupText" placeholder="查我的码排第几：粘邀请码" autocomplete="off" />
+      <button type="button" class="btn btn-ghost" id="lookupBtn">查询</button>
+      <button type="button" class="btn btn-ghost" id="queueRefreshBtn">刷新</button>
+    </div>
+    <p class="msg" id="lookupMsg" role="status"></p>
+    <ul class="queue" id="queueList" style="margin-top:12px"></ul>
+    <p class="empty" id="queueEmpty">池子暂时是空的。</p>
+  </section>
 
   <section class="block">
     <h2>怎么用</h2>
     <ol class="steps">
       <li><span class="step-no">1</span><p>领码<span>点「领邀请码」，复制拿到的 6 位码。</span></p></li>
       <li><span class="step-no">2</span><p>去 Muse 兑换<span>按 Muse 应用里的提示填进去开通。</span></p></li>
-      <li><span class="step-no">3</span><p>回来反馈 + 传下去<span>成功还是失效都点一下；开通后你也会有自己的邀请码，放回池子帮下一个人。</span></p></li>
+      <li><span class="step-no">3</span><p>回来反馈 + 传下去<span>成功还是失效都点一下，反馈完你放自己的码有 6 小时优先曝光；开通后把闲置码放回池子帮下一个人。</span></p></li>
     </ol>
   </section>
 
@@ -170,7 +196,21 @@
   </section>
 
   <section class="block">
+    <h2>池子动态</h2>
+    <ul class="recent" id="activityList"></ul>
+    <p class="empty" id="activityEmpty">还没有动态。</p>
+  </section>
+
+  <section class="block">
     <h2>常见问题</h2>
+    <details>
+      <summary>什么是优先曝光？怎么拿到？</summary>
+      <p>领码后回来反馈兑换成功或失效，你接下来放进池子的码会有 6 小时优先曝光，被领的概率大幅提高。优先券 24 小时内有效，一次反馈一张。</p>
+    </details>
+    <details>
+      <summary>怎么查我的码排第几？</summary>
+      <p>在上面「排队进度」里粘自己的邀请码查询，能看到位置、状态、被领次数和优先曝光剩余时间。公开列表只显示打码后的样子。</p>
+    </details>
     <details>
       <summary>领到的码一定能用吗？</summary>
       <p>不保证。码是大家自愿分享的，可能已经到了使用上限。失效了就点「这个码失效了」反馈，再领一个；失败两次的码系统会自动下架。</p>
@@ -219,7 +259,7 @@
   var params = new URLSearchParams(location.search);
   var DEMO = params.get("demo") === "1";
   var ADMIN = params.get("admin") === "1";
-  var PAGE_URL = "https://su3679204.github.io/muse-pool/";
+  var PAGE_URL = "https://dashusu.github.io/muse-pool/";
 
   var $ = function (id) { return document.getElementById(id); };
   var banner = $("banner"), toast = $("toast"), toastTimer = null;
@@ -280,7 +320,7 @@
     if (path === "/api/stats") {
       out = { available: avail().length, submitted_total: s.codes.length,
         success_total: s.events.filter(function (e) { return e.type === "success"; }).length,
-        claim_total: Object.keys(s.claims).length,
+        claim_total: Object.keys(s.claims).length, priority_active: avail().filter(function(c){return c.priority_until>Date.now();}).length, success_rate: null, today_success: 0, today_submitted: 0, online: true, activity: s.events.slice(-10).reverse().map(function(e){return {masked:e.masked,type:e.type,at:e.at};}),
         recent: s.events.filter(function (e) { return e.type === "success"; }).slice(-8).reverse()
           .map(function (e) { return { masked: e.masked, at: e.at }; }) };
     } else if (path === "/api/claim") {
@@ -295,8 +335,10 @@
       var code = extractCode(body.text);
       if (!code) return Promise.reject(new Error("没认出邀请码，检查一下是不是 6 位字母数字"));
       var dup = s.codes.some(function (c) { return c.code === code; });
-      if (!dup) s.codes.push({ id: s.nextId++, code: code, success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 });
-      out = { ok: true, masked: mask(code), duplicate: dup };
+      var pu = body.priority_token ? Date.now() + 6 * 3600000 : null;
+      if (!dup) s.codes.push({ id: s.nextId++, code: code, success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0, priority_until: pu });
+      else if (pu) s.codes.forEach(function (c) { if (c.code === code) { c.priority_until = pu; c.disabled = 0; c.fail = 0; } });
+      out = { ok: true, masked: mask(code), duplicate: dup, priority_until: pu };
     } else if (path === "/api/feedback") {
       var cl = s.claims[body.claim_token];
       if (!cl) return Promise.reject(new Error("反馈令牌无效"));
@@ -311,6 +353,31 @@
         if (target.fail >= 2) target.disabled = 1;
         s.events.push({ type: "fail", masked: mask(target.code), at: Date.now() });
       }
+      out = { ok: true, priority_token: body.result === "return" ? null : "demo-priority", priority_hours: 6 };
+    } else if (path === "/api/queue" || path === "/api/queue/lookup") {
+      var nowD = Date.now();
+      var live = avail().slice().sort(function (a, b) {
+        return ((b.priority_until > nowD) - (a.priority_until > nowD)) || b.at - a.at;
+      });
+      function item(c, i) {
+        return { position: i + 1, masked: mask(c.code),
+          status: c.priority_until > nowD ? "优先曝光中" : (c.success > 0 && !c.fail ? "已验证活码" : "排队中"),
+          priority_minutes_left: c.priority_until > nowD ? Math.ceil((c.priority_until - nowD) / 60000) : 0,
+          success_count: c.success, fail_count: c.fail, claim_count: c.claims, created_at: c.at };
+      }
+      if (path === "/api/queue") {
+        out = { total: live.length, priority_active: live.filter(function (c) { return c.priority_until > nowD; }).length,
+          queue: live.map(item) };
+      } else {
+        var lc = extractCode(body.text);
+        if (!lc) return Promise.reject(new Error("没认出邀请码"));
+        var idx = live.findIndex(function (c) { return c.code === lc; });
+        var any = s.codes.filter(function (c) { return c.code === lc; })[0];
+        out = idx >= 0 ? Object.assign({ found: true, total: live.length }, item(live[idx], idx))
+          : { found: !!any, masked: mask(lc), status: any ? "已下架" : null, position: null, total: live.length };
+      }
+    } else if (path === "/api/admin/priority") {
+      s.codes.forEach(function (c) { if (c.id === body.id) c.priority_until = body.hours > 0 ? Date.now() + body.hours * 3600000 : null; });
       out = { ok: true };
     } else if (path === "/api/admin/seed") {
       var added = 0, dupN = 0, bad = 0;
@@ -325,7 +392,7 @@
     } else if (path === "/api/admin/codes") {
       out = { codes: s.codes.slice().reverse().map(function (c) {
         return { id: c.id, masked: mask(c.code), success_count: c.success, fail_count: c.fail,
-          claim_count: c.claims, created_at: c.at, disabled: c.disabled };
+          claim_count: c.claims, created_at: c.at, disabled: c.disabled, priority_until: c.priority_until || null };
       }) };
     } else if (path === "/api/admin/toggle") {
       s.codes.forEach(function (c) { if (c.id === body.id) c.disabled = body.disabled ? 1 : 0; });
@@ -372,9 +439,60 @@
       li.appendChild(left); li.appendChild(right); list.appendChild(li);
     });
     $("recentEmpty").style.display = (st.recent && st.recent.length) ? "none" : "block";
+    var extra = [];
+    extra.push(st.online === false ? "码池离线" : "码池在线");
+    if (st.priority_active) extra.push(st.priority_active + " 个码优先曝光中");
+    if (st.success_rate != null) extra.push("反馈成功率 " + st.success_rate + "%");
+    if (st.today_submitted) extra.push("近24小时新放 " + st.today_submitted + " 个");
+    if (st.today_success) extra.push("近24小时成功 " + st.today_success + " 次");
+    $("statsExtra").textContent = extra.join(" · ");
+    var act = $("activityList"); act.innerHTML = "";
+    var typeName = { success: "兑换成功", fail: "反馈失效", submit: "新码入池" };
+    (st.activity || []).forEach(function (r) {
+      var li = document.createElement("li");
+      var l = document.createElement("span"); l.className = "masked"; l.textContent = r.masked;
+      var rr = document.createElement("time");
+      rr.textContent = (typeName[r.type] || r.type) + " · " + new Date(r.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      li.appendChild(l); li.appendChild(rr); act.appendChild(li);
+    });
+    $("activityEmpty").style.display = (st.activity && st.activity.length) ? "none" : "block";
   }
 
+  function renderQueue(q) {
+    var list = $("queueList"); list.innerHTML = "";
+    (q.queue || []).forEach(function (c) {
+      var li = document.createElement("li");
+      var hot = c.status === "优先曝光中";
+      li.innerHTML = "";
+      var pos = document.createElement("span"); pos.className = "pos"; pos.textContent = "第" + c.position + "位";
+      var m = document.createElement("span"); m.className = "masked"; m.textContent = c.masked;
+      var b = document.createElement("span"); b.className = "badge" + (hot ? " hot" : "");
+      b.textContent = c.status + (hot && c.priority_minutes_left ? " · 剩" + Math.floor(c.priority_minutes_left / 60) + "时" + (c.priority_minutes_left % 60) + "分" : "");
+      var meta = document.createElement("span"); meta.className = "meta";
+      meta.textContent = "被领 " + c.claim_count + " · 成功 " + c.success_count + " · 失效 " + c.fail_count;
+      li.appendChild(pos); li.appendChild(m); li.appendChild(b); li.appendChild(meta);
+      list.appendChild(li);
+    });
+    $("queueEmpty").style.display = (q.queue && q.queue.length) ? "none" : "block";
+  }
+  function refreshQueue() {
+    return api("/api/queue").then(renderQueue).catch(function () {});
+  }
+  $("queueRefreshBtn").addEventListener("click", function () { refreshQueue(); refreshStats(); });
+  $("lookupBtn").addEventListener("click", function () {
+    var text = $("lookupText").value.trim();
+    if (!text) { setMsg($("lookupMsg"), "先粘自己的邀请码", true); return; }
+    api("/api/queue/lookup", { text: text }).then(function (out) {
+      if (!out.found) setMsg($("lookupMsg"), "池子里没有这个码（" + out.masked + "），还没放进来或已被清理。", true);
+      else if (!out.position) setMsg($("lookupMsg"), out.masked + " 当前状态：" + out.status + "，不在排队中。", true);
+      else setMsg($("lookupMsg"), out.masked + " 排第 " + out.position + " / " + out.total + " 位，状态：" + out.status +
+        (out.priority_minutes_left ? "，优先曝光剩 " + Math.floor(out.priority_minutes_left / 60) + "时" + (out.priority_minutes_left % 60) + "分" : "") +
+        "，被领 " + out.claim_count + " 次，成功 " + out.success_count + " 次。");
+    }).catch(function (e) { setMsg($("lookupMsg"), e.message, true); });
+  });
+
   function refreshStats() {
+    refreshQueue();
     return api("/api/stats").then(renderStats).catch(function () {
       $("statAvailable").textContent = "—";
     });
@@ -409,11 +527,17 @@
     btn.addEventListener("click", function () {
       if (!currentClaim) return;
       var result = btn.getAttribute("data-result");
-      api("/api/feedback", { claim_token: currentClaim.claim_token, result: result }).then(function () {
+      api("/api/feedback", { claim_token: currentClaim.claim_token, result: result }).then(function (fb) {
+        if (fb && fb.priority_token) {
+          try { localStorage.setItem("muse-pool-priority", fb.priority_token); } catch (e) {}
+          var ph = $("priorityHint");
+          ph.style.display = "block";
+          ph.textContent = "你已获得优先曝光券：现在把自己的邀请码放进池子，自动优先曝光 6 小时（24 小时内有效）。";
+        }
         $("feedbackBox").classList.remove("show");
         try { localStorage.removeItem("muse-pool-claim"); } catch (e) {}
         if (result === "success") setMsg($("claimMsg"), "恭喜开通！有闲置码记得放回来帮下一个人。");
-        else if (result === "fail") setMsg($("claimMsg"), "已记录，这个码会少发给后面的人。你可以再领一个。");
+        else if (result === "fail") setMsg($("claimMsg"), "已记录，这个码会少发给后面的人。你可以再领一个；放自己的码有 6 小时优先曝光。");
         else setMsg($("claimMsg"), "已放回池子，谢谢。");
         currentClaim = null;
         refreshStats();
@@ -425,11 +549,19 @@
     var text = $("submitText").value.trim();
     if (!text) { setMsg($("submitMsg"), "先把邀请码粘进来", true); return; }
     var btn = this; btn.disabled = true;
-    api("/api/submit", { text: text, website: $("hpField").value }).then(function (out) {
+    var pToken = null;
+    try { pToken = localStorage.getItem("muse-pool-priority"); } catch (e) {}
+    api("/api/submit", { text: text, website: $("hpField").value, priority_token: pToken }).then(function (out) {
+      if (out.priority_until) {
+        try { localStorage.removeItem("muse-pool-priority"); } catch (e) {}
+        $("priorityHint").style.display = "none";
+      }
       $("submitText").value = "";
-      setMsg($("submitMsg"), out.duplicate
-        ? "这个码池子里已经有了（" + out.masked + "），不用重复放。"
-        : "放进去了（" + out.masked + "），谢谢你帮下一个人！");
+      setMsg($("submitMsg"), (out.duplicate
+        ? "这个码池子里已经有了（" + out.masked + "）"
+        : "放进去了（" + out.masked + "），谢谢你帮下一个人！") +
+        (out.priority_until ? " 已开启 6 小时优先曝光。" : "") +
+        (out.position ? " 当前排第 " + out.position + " / " + out.total + " 位，可在下方排队进度查询。" : ""));
       refreshStats();
     }).catch(function (e) { setMsg($("submitMsg"), e.message, true); })
       .then(function () { btn.disabled = false; });
@@ -457,15 +589,23 @@
     });
     $("adminListBtn").addEventListener("click", function () {
       api("/api/admin/codes", null, token()).then(function (out) {
-        var html = "<table><tr><th>码</th><th>成功</th><th>失败</th><th>被领</th><th>状态</th><th></th></tr>";
+        var html = "<table><tr><th>码</th><th>成功</th><th>失败</th><th>被领</th><th>状态</th><th>优先</th><th></th></tr>";
         out.codes.forEach(function (c) {
           html += "<tr><td>" + c.masked + "</td><td>" + c.success_count + "</td><td>" + c.fail_count +
             "</td><td>" + c.claim_count + "</td><td>" + (c.disabled ? "已下架" : "可用") +
-            '</td><td><button type="button" class="btn btn-ghost btn-small" data-toggle="' + c.id +
+            "</td><td>" + (c.priority_until && c.priority_until > Date.now() ? "至" + new Date(c.priority_until).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—") +
+            '</td><td><button type="button" class="btn btn-ghost btn-small" data-priority="' + c.id + '">优先6时</button> <button type="button" class="btn btn-ghost btn-small" data-toggle="' + c.id +
             '" data-disabled="' + (c.disabled ? 0 : 1) + '">' + (c.disabled ? "恢复" : "下架") + "</button></td></tr>";
         });
         html += "</table>";
         $("adminTable").innerHTML = html;
+        Array.prototype.forEach.call($("adminTable").querySelectorAll("[data-priority]"), function (b) {
+          b.addEventListener("click", function () {
+            api("/api/admin/priority", { id: Number(b.getAttribute("data-priority")), hours: 6 }, token())
+              .then(function () { $("adminListBtn").click(); refreshStats(); })
+              .catch(function (e) { setMsg($("adminMsg"), e.message, true); });
+          });
+        });
         Array.prototype.forEach.call($("adminTable").querySelectorAll("[data-toggle]"), function (b) {
           b.addEventListener("click", function () {
             api("/api/admin/toggle",
@@ -491,6 +631,13 @@
   } else {
     refreshStats();
     if (currentClaim && currentClaim.code) showClaim(currentClaim);
+    try {
+      if (localStorage.getItem("muse-pool-priority")) {
+        var ph2 = $("priorityHint");
+        ph2.style.display = "block";
+        ph2.textContent = "你有一张优先曝光券：把自己的邀请码放进池子，自动优先曝光 6 小时。";
+      }
+    } catch (e) {}
   }
 })();
 </script>
