@@ -10,7 +10,7 @@
 //   POST /api/admin/toggle     池主下架/恢复 {id, disabled}，需 x-admin-token
 
 const ALLOWED_ORIGINS = [
-  "https://su3679204.github.io",
+  "https://dashusu.github.io",
 ];
 
 function corsHeaders(origin) {
