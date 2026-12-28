@@ -744,6 +744,9 @@
     refreshQueue(); refreshLeaderboard(); refreshWheel();
     return api("/api/stats").then(renderStats).catch(function () {
       $("statAvailable").textContent = "—";
+      $("statSuccess").textContent = "—";
+      $("statTotal").textContent = "—";
+      $("statsExtra").textContent = "数据加载失败，后端可能在维护或额度重置中，稍等几分钟刷新页面再看；领码按钮也可以直接试。";
     });
   }
 

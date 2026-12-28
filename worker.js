@@ -69,6 +69,19 @@ function validCode(code) {
   return /^[A-Z0-9]{6}$/.test(code || "");
 }
 
+// 读接口内存缓存：D1 免费额度按行读取计费，首页每次刷新 stats+queue+排行榜+转盘
+// 全表扫多遍会把每日行读取额度打满（2026-12-29 凌晨实测全站 500，health 正常）。
+// 公开读接口缓存 30 秒，写操作后主动失效。
+const readCache = new Map();
+async function cached(key, ttlMs, fn) {
+  const hit = readCache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value;
+  const value = await fn();
+  readCache.set(key, { at: Date.now(), value });
+  return value;
+}
+function bustCache() { readCache.clear(); }
+
 let schemaReady = false;
 async function ensureSchema(db) {
   if (schemaReady) return;
@@ -107,6 +120,16 @@ async function ensureSchema(db) {
     if (!spinNames.includes(col)) {
       await db.prepare("ALTER TABLE wheel_spins ADD COLUMN " + col + " TEXT").run();
     }
+  }
+  // 索引：聚合/排序走索引少扫行，省 D1 行读取额度
+  for (const sql of [
+    "CREATE INDEX IF NOT EXISTS idx_codes_live ON codes (disabled, fail_count, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_events_time ON events (created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_events_type_time ON events (type, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_claims_feedback ON claims (feedback, feedback_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_wheel_day ON wheel_spins (day, won)",
+  ]) {
+    try { await db.prepare(sql).run(); } catch (e) { /* 索引建不上不挡服务 */ }
   }
   schemaReady = true;
 }
@@ -173,53 +196,45 @@ async function pendingFeedback(db, deviceHash, ipHash) {
 const NEED_FEEDBACK_MSG = "领码不受影响。回来反馈兑换结果，还能解锁转盘加抽 1 次和我的排名展示。";
 
 async function stats(db) {
-  const avail = await db
-    .prepare("SELECT COUNT(*) AS n FROM codes WHERE disabled = 0 AND fail_count < 2")
-    .first();
-  const total = await db.prepare("SELECT COUNT(*) AS n FROM codes").first();
-  const success = await db
-    .prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'success'")
-    .first();
-  const fail = await db.prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'fail'").first();
-  const claims = await db.prepare("SELECT COUNT(*) AS n FROM claims").first();
-  const now = Date.now();
-  const priority = await db
-    .prepare("SELECT COUNT(*) AS n FROM codes WHERE disabled = 0 AND fail_count < 2 AND priority_until > ?")
-    .bind(now).first();
-  const dayStart = now - 24 * 3600000;
-  const todaySuccess = await db
-    .prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'success' AND created_at >= ?")
-    .bind(dayStart).first();
-  const todaySubmitted = await db
-    .prepare("SELECT COUNT(*) AS n FROM codes WHERE created_at >= ?").bind(dayStart).first();
-  const recent = await db
-    .prepare(
-      "SELECT c.code AS code, e.created_at AS at FROM events e JOIN codes c ON c.id = e.code_id " +
-        "WHERE e.type = 'success' ORDER BY e.created_at DESC LIMIT 8"
-    )
-    .all();
-  const activity = await db
-    .prepare(
+  return cached("stats", 30000, async () => {
+    const now = Date.now();
+    const dayStart = now - 24 * 3600000;
+    // 单次扫描聚合，别每项指标各扫一遍全表（D1 行读取额度）
+    const c = await db.prepare(
+      "SELECT COUNT(*) AS total, " +
+      "COALESCE(SUM(CASE WHEN disabled = 0 AND fail_count < 2 THEN 1 ELSE 0 END),0) AS avail, " +
+      "COALESCE(SUM(CASE WHEN disabled = 0 AND fail_count < 2 AND priority_until > ? THEN 1 ELSE 0 END),0) AS priority, " +
+      "COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END),0) AS today_submitted FROM codes"
+    ).bind(now, dayStart).first();
+    const e = await db.prepare(
+      "SELECT COALESCE(SUM(CASE WHEN type = 'success' THEN 1 ELSE 0 END),0) AS success, " +
+      "COALESCE(SUM(CASE WHEN type = 'fail' THEN 1 ELSE 0 END),0) AS fail, " +
+      "COALESCE(SUM(CASE WHEN type = 'success' AND created_at >= ? THEN 1 ELSE 0 END),0) AS today_success FROM events"
+    ).bind(dayStart).first();
+    const claims = await db.prepare("SELECT COUNT(*) AS n FROM claims").first();
+    const activity = await db.prepare(
       "SELECT c.code AS code, e.type AS type, e.created_at AS at FROM events e JOIN codes c ON c.id = e.code_id " +
-        "ORDER BY e.created_at DESC LIMIT 10"
-    )
-    .all();
-  const fbTotal = success.n + fail.n;
-  return {
-    available: avail.n,
-    submitted_total: total.n,
-    success_total: success.n,
-    fail_total: fail.n,
-    claim_total: claims.n,
-    priority_active: priority.n,
-    success_rate: fbTotal ? Math.round((success.n / fbTotal) * 100) : null,
-    today_success: todaySuccess.n,
-    today_submitted: todaySubmitted.n,
-    online: true,
-    wheel: await wheelPublic(db),
-    recent: (recent.results || []).map((r) => ({ masked: mask(r.code), at: r.at })),
-    activity: (activity.results || []).map((r) => ({ masked: mask(r.code), type: r.type, at: r.at })),
-  };
+      "ORDER BY e.created_at DESC LIMIT 30"
+    ).all();
+    const acts = activity.results || [];
+    const fbTotal = e.success + e.fail;
+    return {
+      available: c.avail,
+      submitted_total: c.total,
+      success_total: e.success,
+      fail_total: e.fail,
+      claim_total: claims.n,
+      priority_active: c.priority,
+      success_rate: fbTotal ? Math.round((e.success / fbTotal) * 100) : null,
+      today_success: e.today_success,
+      today_submitted: c.today_submitted,
+      online: true,
+      wheel: await wheelPublic(db),
+      recent: acts.filter((r) => r.type === "success").slice(0, 8)
+        .map((r) => ({ masked: mask(r.code), at: r.at })),
+      activity: acts.slice(0, 10).map((r) => ({ masked: mask(r.code), type: r.type, at: r.at })),
+    };
+  });
 }
 
 function queueScore(c, now) {
@@ -267,12 +282,14 @@ function publicQueueItem(c, position, now) {
   };
 }
 async function queue(db) {
+  return cached("queue", 30000, async () => {
   const { live, pos, now } = await queueRows(db);
   return {
     total: live.length,
     priority_active: live.filter((c) => c.priority_until && c.priority_until > now).length,
     queue: live.slice(0, 100).map((c) => publicQueueItem(c, pos.get(c.id), now)),
   };
+  });
 }
 async function queueLookup(db, text) {
   const code = extractCode(text);
@@ -405,6 +422,9 @@ async function feedback(db, token, result) {
 }
 
 async function leaderboard(db) {
+  return cached("leaderboard", 30000, () => leaderboardFresh(db));
+}
+async function leaderboardFresh(db) {
   // 只算有效码：已下架/失败满2次的不计分，假码刷榜无效。分数 = 成功反馈*3 + 有效放码数
   const rows = await db.prepare(
     "SELECT nickname, COUNT(*) AS codes, COALESCE(SUM(success_count),0) AS success, " +
@@ -430,6 +450,9 @@ async function wheelWinsToday(db, day) {
   return row.n;
 }
 async function wheelPublic(db) {
+  return cached("wheelPublic", 15000, () => wheelPublicFresh(db));
+}
+async function wheelPublicFresh(db) {
   const cfg = await wheelConfig(db);
   const day = beijingDay();
   const wins = await wheelWinsToday(db, day);
@@ -578,7 +601,7 @@ export default {
         if (!(await rateLimit(db, req, "wheel", 10))) return json({ error: "抽太勤了，过一小时再来" }, 429, origin);
         const body = await req.json().catch(() => ({}));
         const { deviceHash, ipHash } = await deviceKey(req, body.device_id);
-        const out = await wheelSpin(db, deviceHash, ipHash);
+        const out = await wheelSpin(db, deviceHash, ipHash); bustCache();
         return json(out, out.error ? (out.status || 400) : 200, origin);
       }
       if (path === "/api/wheel/feedback" && req.method === "POST") {
@@ -589,7 +612,7 @@ export default {
       if (path === "/api/wheel/claim" && req.method === "POST") {
         if (!(await rateLimit(db, req, "wheelclaim", 10))) return json({ error: "领太勤了" }, 429, origin);
         const body = await req.json().catch(() => ({}));
-        const out = await wheelClaim(db, body.prize_token);
+        const out = await wheelClaim(db, body.prize_token); bustCache();
         return json(out, out.error ? (out.status || 400) : 200, origin);
       }
       if (path === "/api/queue/lookup" && req.method === "POST") {
@@ -604,7 +627,7 @@ export default {
         const body = await req.json().catch(() => ({}));
         const { deviceHash, ipHash } = await deviceKey(req, body.device_id);
         // 基础领码不锁：反馈解锁的是转盘加抽和我的排名，不是领码本身
-        const got = await claim(db, deviceHash, ipHash);
+        const got = await claim(db, deviceHash, ipHash); bustCache();
         if (!got) return json({ error: "池子暂时空了，晚点再来看看" }, 404, origin);
         return json(got, 200, origin);
       }
@@ -613,14 +636,14 @@ export default {
         if (!(await rateLimit(db, req, "submit", 5))) return json({ error: "放码太勤了，过一小时再来" }, 429, origin);
         const body = await req.json().catch(() => ({}));
         if (body.website) return json({ ok: true }, 200, origin); // 蜜罐字段，机器人填了就假装成功
-        const out = await submit(db, body.text, body.priority_token, body.nickname);
+        const out = await submit(db, body.text, body.priority_token, body.nickname); bustCache();
         return json(out, out.error ? 400 : 200, origin);
       }
 
       if (path === "/api/feedback" && req.method === "POST") {
         if (!(await rateLimit(db, req, "feedback", 20))) return json({ error: "反馈太勤了" }, 429, origin);
         const body = await req.json().catch(() => ({}));
-        const out = await feedback(db, body.claim_token, body.result);
+        const out = await feedback(db, body.claim_token, body.result); bustCache();
         return json(out, out.error ? 400 : 200, origin);
       }
 
@@ -698,6 +721,7 @@ export default {
       }
       return json({ error: "接口不存在" }, 404, origin);
     } catch (e) {
+      console.error("pool-api error", path, e && e.message ? e.message : String(e));
       return json({ error: "服务器出错，稍后再试" }, 500, origin);
     }
   },
