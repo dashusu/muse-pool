@@ -106,6 +106,20 @@
   .queue .meta{color:var(--dim);font-size:13px}
   .lookup-row{display:flex;gap:8px}.lookup-row input{flex:1}.lookup-row .btn{flex-shrink:0}
   .hp{position:absolute;left:-9999px;opacity:0;height:0}
+  .wheel-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .wheel{width:220px;height:220px;border-radius:50%;border:8px solid var(--surface2);position:relative;
+    background:conic-gradient(var(--accent) 0 36deg,var(--surface2) 36deg 90deg,var(--warn-bg) 90deg 144deg,var(--surface2) 144deg 198deg,var(--accent) 198deg 234deg,var(--surface2) 234deg 288deg,var(--warn-bg) 288deg 324deg,var(--surface2) 324deg 360deg);
+    transition:transform 3.2s cubic-bezier(.12,.8,.08,1)}
+  .wheel::after{content:"保证码";position:absolute;inset:38%;border-radius:50%;background:var(--surface);
+    display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);font-size:15px}
+  .wheel-pointer{width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;
+    border-top:18px solid var(--accent);margin-bottom:-8px;z-index:1}
+  .wheel-meta{text-align:center;color:var(--dim);font-size:14px;margin:0}
+  .leader{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .leader li{display:flex;justify-content:space-between;gap:12px;background:var(--surface);
+    border:1px solid var(--border);border-radius:14px;padding:10px 16px;font-size:14px;flex-wrap:wrap}
+  .leader .rank{font-weight:800;color:var(--accent)}
+  .leader .meta{color:var(--dim);font-size:13px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);
     background:var(--text);color:var(--bg);padding:10px 20px;border-radius:999px;font-size:14px;
     font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10;
@@ -137,7 +151,7 @@
 
   <div class="card">
     <h2>领一个码</h2>
-    <p class="hint">点下面按钮，系统从池子里给你挑一个。一次领一个，领到尽快用。</p>
+    <p class="hint">点下面按钮，系统从池子里给你挑一个。领码免费直达、不锁次数；领到尽快用，回来反馈结果可解锁转盘加抽 1 次。</p>
     <button type="button" class="btn btn-primary" id="claimBtn">领邀请码</button>
     <div class="code-box" id="codeBox">
       <p class="label">你的邀请码</p>
@@ -156,16 +170,50 @@
   </div>
 
   <div class="card">
+    <h2>每日转盘 · 抽保证码</h2>
+    <p class="hint" id="wheelRules">免费抽，不卖次数。每天 1 次基础抽，当天领码回反馈（成功/失效）再加 1 次。奖品是池主保证能兑的 10 亿词元邀请码，中奖限时 2 小时领取，过期名额回池。</p>
+    <div class="wheel-wrap">
+      <div class="wheel-pointer"></div>
+      <div class="wheel" id="wheelDisc" aria-hidden="true"></div>
+      <p class="wheel-meta" id="wheelMeta">正在读取今日名额…</p>
+      <button type="button" class="btn btn-primary" id="spinBtn" style="max-width:320px">免费抽一次</button>
+      <div class="code-box" id="prizeBox">
+        <p class="label">中奖保证码（限时领取）</p>
+        <p class="code" id="prizeText"></p>
+        <button type="button" class="btn btn-ghost btn-small" id="prizeClaimBtn">领取保证码</button>
+        <button type="button" class="btn btn-ghost btn-small" id="prizeCopyBtn" style="display:none">复制保证码</button>
+      </div>
+      <div class="feedback" id="prizeFeedback">
+        <p>保证码兑换后回来点一下，方便池主对账：</p>
+        <div class="row">
+          <button type="button" class="btn btn-ghost" data-prize-result="success">兑换成功，到账了</button>
+          <button type="button" class="btn btn-ghost" data-prize-result="fail">兑换失败</button>
+        </div>
+      </div>
+      <p class="msg" id="wheelMsg" role="status"></p>
+    </div>
+  </div>
+
+  <div class="card">
     <h2>放一个码进来</h2>
     <p class="hint">把邀请码粘进来就行，粘整段邀请文字也可以，系统会自动认。重复的码不会重复入池。刚反馈过兑换结果的，你放的码自动获得 6 小时优先曝光，更容易被领走。</p>
     <label class="hp">不要填这一项<input type="text" id="hpField" tabindex="-1" autocomplete="off" /></label>
     <textarea id="submitText" placeholder="例如：ABC123，或者把整段邀请文字粘进来"></textarea>
+    <input type="text" id="submitNickname" placeholder="昵称（可选，上贡献排行榜用，只显示昵称不露码）" maxlength="20" autocomplete="off" style="margin-top:10px" />
     <div class="submit-row">
       <button type="button" class="btn btn-primary" id="submitBtn" style="min-height:50px;font-size:16px">放进池子</button>
     </div>
     <p class="msg" id="submitMsg" role="status"></p>
     <p class="hint" id="priorityHint" style="display:none;margin-top:10px"></p>
   </div>
+
+  <section class="block">
+    <h2>贡献排行榜</h2>
+    <p class="hint" style="color:var(--dim);font-size:14px;margin:0 0 12px">放码填昵称即可上榜。分数 = 成功反馈×3 + 有效放码数，失效下架的码不计分。只显示昵称和贡献数，不露完整码和账号。</p>
+    <p class="msg" id="myRankMsg" role="status"></p>
+    <ul class="leader" id="leaderList" style="margin-top:12px"></ul>
+    <p class="empty" id="leaderEmpty">还没有人上榜，放第一个码、填个昵称试试。</p>
+  </section>
 
   <section class="block">
     <h2>排队进度（公开）</h2>
@@ -204,6 +252,10 @@
   <section class="block">
     <h2>常见问题</h2>
     <details>
+      <summary>转盘怎么抽？保证码是什么？</summary>
+      <p>免费抽，不卖次数。每天 1 次基础抽，当天领码回反馈（成功或失效）再加 1 次，每码只触发一次。奖品是池主保证能兑的 10 亿词元邀请码，每日名额和中奖概率写在转盘卡片上，名额抽完提示明天再来。中奖限时 2 小时领取，过期名额回池。基础领码不锁，反馈解锁的是加抽和我的排名展示。</p>
+    </details>
+    <details>
       <summary>什么是优先曝光？怎么拿到？</summary>
       <p>领码后回来反馈兑换成功或失效，你接下来放进池子的码会有 6 小时优先曝光，被领的概率大幅提高。优先券 24 小时内有效，一次反馈一张。</p>
     </details>
@@ -238,6 +290,19 @@
       <button type="button" class="btn btn-ghost" id="adminSeedBtn">批量放码</button>
       <button type="button" class="btn btn-ghost" id="adminListBtn">查看码列表</button>
     </div>
+    <h3 style="margin:22px 0 6px">转盘保证码配置</h3>
+    <p class="hint">保证码只存后端数据库，不写进页面代码。填池主自己的邀请码和剩余可兑次数；每日名额默认 20，中奖概率按百分比公示。</p>
+    <input type="text" id="adminGuaranteedCode" placeholder="保证码（6 位，留空不改）" autocomplete="off" />
+    <div class="submit-row">
+      <input type="text" id="adminGuaranteedUses" placeholder="剩余可兑次数" inputmode="numeric" />
+      <input type="text" id="adminDailyQuota" placeholder="每日名额（默认20）" inputmode="numeric" />
+      <input type="text" id="adminWinRate" placeholder="中奖概率%（如10）" inputmode="numeric" />
+    </div>
+    <div class="submit-row">
+      <button type="button" class="btn btn-ghost" id="adminWheelSaveBtn">保存转盘配置</button>
+      <button type="button" class="btn btn-ghost" id="adminWheelLoadBtn">查看配置与对账</button>
+    </div>
+    <p class="msg" id="adminWheelMsg" role="status"></p>
     <p class="msg" id="adminMsg" role="status"></p>
     <div id="adminTable"></div>
   </div>
@@ -295,6 +360,15 @@
     return mixed[0] || tokens[0] || null;
   }
 
+  var DEVICE_ID = null;
+  try {
+    DEVICE_ID = localStorage.getItem("muse-pool-device");
+    if (!DEVICE_ID) {
+      DEVICE_ID = "dev-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem("muse-pool-device", DEVICE_ID);
+    }
+  } catch (e) { DEVICE_ID = "dev-anon"; }
+
   // ---------- 数据层：正式走 Worker API，?demo=1 走本机演示 ----------
   var demoStore = {
     load: function () {
@@ -306,7 +380,8 @@
         { id: 1, code: "TST001", success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 },
         { id: 2, code: "TST002", success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 },
         { id: 3, code: "TST003", success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0 }
-      ], claims: {}, events: [], nextId: 4 };
+      ], claims: {}, events: [], nextId: 4,
+        wheel: { code: "WIN001", uses: 20, quota: 20, rate: 100, spins: [], wins: 0 } };
       this.save(seed);
       return seed;
     },
@@ -315,6 +390,8 @@
 
   function demoApi(path, body) {
     var s = demoStore.load();
+    if (!s.wheel) s.wheel = { code: "WIN001", uses: 20, quota: 20, rate: 100, spins: [], wins: 0 };
+    s.codes.forEach(function (c) { if (c.nickname === undefined) c.nickname = null; });
     function avail() { return s.codes.filter(function (c) { return !c.disabled && c.fail < 2; }); }
     var out;
     if (path === "/api/stats") {
@@ -329,21 +406,21 @@
       var pick = list[Math.floor(Math.random() * list.length)];
       pick.claims++;
       var token = "demo-" + Math.random().toString(36).slice(2) + Date.now();
-      s.claims[token] = { codeId: pick.id, feedback: null };
+      s.claims[token] = { codeId: pick.id, feedback: null, device: body.device_id || DEVICE_ID, feedback_at: null };
       out = { code: pick.code, masked: mask(pick.code), claim_token: token };
     } else if (path === "/api/submit") {
       var code = extractCode(body.text);
       if (!code) return Promise.reject(new Error("没认出邀请码，检查一下是不是 6 位字母数字"));
       var dup = s.codes.some(function (c) { return c.code === code; });
       var pu = body.priority_token ? Date.now() + 6 * 3600000 : null;
-      if (!dup) s.codes.push({ id: s.nextId++, code: code, success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0, priority_until: pu });
+      if (!dup) s.codes.push({ id: s.nextId++, code: code, success: 0, fail: 0, claims: 0, at: Date.now(), disabled: 0, priority_until: pu, nickname: (body.nickname || "").trim().slice(0, 20) || null });
       else if (pu) s.codes.forEach(function (c) { if (c.code === code) { c.priority_until = pu; c.disabled = 0; c.fail = 0; } });
       out = { ok: true, masked: mask(code), duplicate: dup, priority_until: pu };
     } else if (path === "/api/feedback") {
       var cl = s.claims[body.claim_token];
       if (!cl) return Promise.reject(new Error("反馈令牌无效"));
       if (cl.feedback) return Promise.reject(new Error("已经反馈过了"));
-      cl.feedback = body.result;
+      cl.feedback = body.result; cl.feedback_at = Date.now();
       var target = s.codes.filter(function (c) { return c.id === cl.codeId; })[0];
       if (target && body.result === "success") {
         target.success++;
@@ -376,6 +453,80 @@
         out = idx >= 0 ? Object.assign({ found: true, total: live.length }, item(live[idx], idx))
           : { found: !!any, masked: mask(lc), status: any ? "已下架" : null, position: null, total: live.length };
       }
+    } else if (path === "/api/leaderboard") {
+      var byNick = {};
+      s.codes.filter(function (c) { return c.nickname && !c.disabled && c.fail < 2; }).forEach(function (c) {
+        var r = byNick[c.nickname] || (byNick[c.nickname] = { nickname: c.nickname, codes: 0, success: 0, claims: 0 });
+        r.codes++; r.success += c.success; r.claims += c.claims;
+      });
+      out = { leaders: Object.values(byNick).map(function (r) {
+          return { nickname: r.nickname, codes: r.codes, success: r.success, claims: r.claims, score: r.success * 3 + r.codes };
+        }).sort(function (a, b) { return b.score - a.score; }).slice(0, 20)
+        .map(function (r, i) { r.rank = i + 1; return r; }),
+        rule: "分数 = 成功反馈×3 + 有效放码数；失效下架的码不计分" };
+    } else if (path === "/api/wheel/status" || path === "/api/wheel/spin" ||
+               path === "/api/wheel/claim" || path === "/api/wheel/feedback" ||
+               path === "/api/admin/wheel-config") {
+      var day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+      var todaySpins = s.wheel.spins.filter(function (x) { return x.day === day; });
+      var winsToday = todaySpins.filter(function (x) { return x.won && (x.claimed || x.expires > Date.now()); }).length;
+      var remaining = Math.max(0, Math.min(s.wheel.quota - winsToday, s.wheel.uses));
+      var kinds = todaySpins.map(function (x) { return x.kind; });
+      var dayStart = Date.parse(day + "T00:00:00Z") - 8 * 3600000;
+      var bonusClaim = Object.keys(s.claims).filter(function (t) {
+        var c = s.claims[t];
+        return (c.feedback === "success" || c.feedback === "fail") && c.feedback_at >= dayStart &&
+          !s.wheel.spins.some(function (x) { return x.source === t; });
+      })[0] || null;
+      var baseLeft = kinds.indexOf("base") >= 0 ? 0 : 1;
+      var bonusLeft = bonusClaim && kinds.indexOf("bonus") < 0 ? 1 : 0;
+      if (path === "/api/wheel/status") {
+        out = { daily_quota: s.wheel.quota, win_rate_percent: s.wheel.rate, wins_today: winsToday,
+          remaining_today: remaining, guaranteed_available: !!(s.wheel.code && s.wheel.uses > 0),
+          open: !!(s.wheel.code && remaining > 0 && s.wheel.rate > 0),
+          spins_left: baseLeft + bonusLeft, base_left: baseLeft, bonus_left: bonusLeft,
+          bonus_earned: !!bonusClaim, leaderboard_unlocked: !!bonusClaim || kinds.length > 0,
+          rules: "每天 1 次基础抽，当天领码回反馈再加 1 次；免费抽，不卖次数；中奖限时 2 小时领取" };
+      } else if (path === "/api/wheel/spin") {
+        if (!s.wheel.code || remaining <= 0) return Promise.reject(new Error("今天保证码名额已抽完，明天再来"));
+        if (baseLeft + bonusLeft <= 0) return Promise.reject(new Error("今天次数用完了；领码回反馈可再抽 1 次"));
+        var kind = baseLeft > 0 ? "base" : "bonus";
+        var won = Math.random() * 100 < s.wheel.rate;
+        var spin = { day: day, kind: kind, won: won, source: kind === "bonus" ? bonusClaim : null,
+          token: won ? "demo-prize-" + Math.random().toString(36).slice(2) : null,
+          expires: won ? Date.now() + 2 * 3600000 : null, claimed: false, redeem: null };
+        s.wheel.spins.push(spin);
+        out = won ? { ok: true, won: true, kind: kind, prize_token: spin.token, expires_at: spin.expires,
+            masked: mask(s.wheel.code), message: "中奖了！保证码限时 2 小时领取" }
+          : { ok: true, won: false, kind: kind, message: "没中。领码回反馈还能再抽 1 次" };
+      } else if (path === "/api/wheel/claim") {
+        var sp = s.wheel.spins.filter(function (x) { return x.token === body.prize_token && x.won; })[0];
+        if (!sp) return Promise.reject(new Error("中奖令牌无效"));
+        if (sp.claimed) return Promise.reject(new Error("已经领取过了"));
+        if (sp.expires <= Date.now()) return Promise.reject(new Error("领取已过期，名额已回池"));
+        sp.claimed = true; s.wheel.uses--;
+        out = { ok: true, code: s.wheel.code, masked: mask(s.wheel.code) };
+      } else if (path === "/api/wheel/feedback") {
+        var sp2 = s.wheel.spins.filter(function (x) { return x.token === body.prize_token && x.won; })[0];
+        if (!sp2 || !sp2.claimed) return Promise.reject(new Error("先领取保证码再反馈"));
+        if (sp2.redeem) return Promise.reject(new Error("已经反馈过了"));
+        sp2.redeem = body.result;
+        out = { ok: true };
+      } else { // admin wheel-config GET/POST (demo 不校验口令)
+        if (body && (body.guaranteed_code || body.guaranteed_uses != null || body.daily_quota != null || body.win_rate_percent != null)) {
+          if (body.guaranteed_code) s.wheel.code = extractCode(body.guaranteed_code) || s.wheel.code;
+          if (body.guaranteed_uses != null) s.wheel.uses = Math.max(0, parseInt(body.guaranteed_uses, 10) || 0);
+          if (body.daily_quota != null) s.wheel.quota = Math.max(0, parseInt(body.daily_quota, 10) || 0);
+          if (body.win_rate_percent != null) s.wheel.rate = Math.max(0, Math.min(100, Number(body.win_rate_percent) || 0));
+        }
+        out = { ok: true, daily_quota: s.wheel.quota, win_rate_percent: s.wheel.rate,
+          guaranteed_uses: s.wheel.uses, guaranteed_masked: s.wheel.code ? mask(s.wheel.code) : null,
+          ledger: { spins_today: todaySpins.length, wins_today: winsToday,
+            claimed_today: todaySpins.filter(function (x) { return x.won && x.claimed; }).length,
+            expired_unclaimed: todaySpins.filter(function (x) { return x.won && !x.claimed && x.expires <= Date.now(); }).length,
+            redeem_success: s.wheel.spins.filter(function (x) { return x.redeem === "success"; }).length,
+            redeem_fail: s.wheel.spins.filter(function (x) { return x.redeem === "fail"; }).length } };
+      }
     } else if (path === "/api/admin/priority") {
       s.codes.forEach(function (c) { if (c.id === body.id) c.priority_until = body.hours > 0 ? Date.now() + body.hours * 3600000 : null; });
       out = { ok: true };
@@ -405,7 +556,7 @@
   }
 
   function api(path, body, adminToken) {
-    if (DEMO) return demoApi(path, body || {});
+    if (DEMO) return demoApi(path.split("?")[0], body || {});
     var opts = { method: body ? "POST" : "GET", headers: {} };
     if (body) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
     if (adminToken) opts.headers["x-admin-token"] = adminToken;
@@ -491,8 +642,106 @@
     }).catch(function (e) { setMsg($("lookupMsg"), e.message, true); });
   });
 
+  function renderLeaderboard(out) {
+    var list = $("leaderList"); list.innerHTML = "";
+    var myNick = null;
+    try { myNick = localStorage.getItem("muse-pool-nickname"); } catch (e) {}
+    (out.leaders || []).forEach(function (r) {
+      var li = document.createElement("li");
+      var left = document.createElement("span");
+      var rank = document.createElement("span"); rank.className = "rank"; rank.textContent = "第" + r.rank + "名 ";
+      left.appendChild(rank);
+      left.appendChild(document.createTextNode(r.nickname + (myNick && r.nickname === myNick ? "（我）" : "")));
+      var meta = document.createElement("span"); meta.className = "meta";
+      meta.textContent = "贡献 " + r.score + " 分 · 放码 " + r.codes + " · 成功 " + r.success;
+      li.appendChild(left); li.appendChild(meta); list.appendChild(li);
+    });
+    $("leaderEmpty").style.display = (out.leaders && out.leaders.length) ? "none" : "block";
+  }
+  function refreshLeaderboard() {
+    return api("/api/leaderboard").then(renderLeaderboard).catch(function () {});
+  }
+
+  var wheelState = null, prizeToken = null, wheelTurns = 0;
+  try { prizeToken = localStorage.getItem("muse-pool-prize"); } catch (e) {}
+  function renderWheel(st) {
+    wheelState = st;
+    var meta = $("wheelMeta");
+    if (!st.guaranteed_available) {
+      meta.textContent = "奖品保证码还没备好，池主配置后开启。每日名额 " + st.daily_quota + " 个，中奖概率 " + st.win_rate_percent + "%，免费抽不卖次数。";
+    } else if (!st.open || st.remaining_today <= 0) {
+      meta.textContent = "今天 " + st.daily_quota + " 个保证码名额已抽完，明天再来。中奖概率 " + st.win_rate_percent + "%，免费抽不卖次数。";
+    } else {
+      meta.textContent = "今日名额 " + st.daily_quota + " 个，已中 " + st.wins_today + " 个，还剩 " + st.remaining_today +
+        " 个 · 中奖概率 " + st.win_rate_percent + "% · 免费抽不卖次数 · 你今天还可抽 " + st.spins_left + " 次" +
+        (st.bonus_left ? "（含反馈加抽）" : (st.bonus_earned ? "" : "，领码回反馈再加 1 次"));
+    }
+    $("spinBtn").disabled = !st.open || st.spins_left <= 0;
+    $("spinBtn").textContent = st.spins_left > 0 ? "免费抽一次（剩 " + st.spins_left + " 次）" : "今天次数用完了";
+    if (st.leaderboard_unlocked) {
+      var myNick = null;
+      try { myNick = localStorage.getItem("muse-pool-nickname"); } catch (e) {}
+      setMsg($("myRankMsg"), myNick ? "已解锁我的排名：榜单里标「我」的就是你（昵称 " + myNick + "）。" : "已解锁我的排名展示：放码时填昵称就能在榜单看到自己。");
+    }
+    if (prizeToken) $("prizeBox").classList.add("show");
+  }
+  function refreshWheel() {
+    return api("/api/wheel/status?device_id=" + encodeURIComponent(DEVICE_ID))
+      .then(renderWheel).catch(function () { $("wheelMeta").textContent = "转盘状态读取失败，稍后刷新。"; });
+  }
+  $("spinBtn").addEventListener("click", function () {
+    var btn = this; btn.disabled = true;
+    setMsg($("wheelMsg"), "转盘转动中…");
+    api("/api/wheel/spin", { device_id: DEVICE_ID }).then(function (out) {
+      wheelTurns += 5;
+      var deg = wheelTurns * 360 + (out.won ? 18 : 160 + Math.floor(Math.random() * 160));
+      $("wheelDisc").style.transform = "rotate(" + deg + "deg)";
+      setTimeout(function () {
+        if (out.won) {
+          prizeToken = out.prize_token;
+          try { localStorage.setItem("muse-pool-prize", prizeToken); } catch (e) {}
+          $("prizeText").textContent = out.masked;
+          $("prizeBox").classList.add("show");
+          $("prizeClaimBtn").style.display = "";
+          $("prizeCopyBtn").style.display = "none";
+          setMsg($("wheelMsg"), out.message + "（" + new Date(out.expires_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + " 前领取）");
+        } else {
+          setMsg($("wheelMsg"), out.message || "没中，明天再来。");
+        }
+        refreshWheel(); refreshStats();
+      }, 3300);
+    }).catch(function (e) {
+      setMsg($("wheelMsg"), e.message, true);
+      refreshWheel();
+    });
+  });
+  $("prizeClaimBtn").addEventListener("click", function () {
+    if (!prizeToken) return;
+    api("/api/wheel/claim", { prize_token: prizeToken }).then(function (out) {
+      $("prizeText").textContent = out.code;
+      $("prizeClaimBtn").style.display = "none";
+      $("prizeCopyBtn").style.display = "";
+      $("prizeCopyBtn").onclick = function () { copyText(out.code, "保证码已复制"); };
+      $("prizeFeedback").classList.add("show");
+      setMsg($("wheelMsg"), "保证码领到了，复制去 Muse 兑换，兑完回来点结果对账。");
+      refreshWheel();
+    }).catch(function (e) { setMsg($("wheelMsg"), e.message, true); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#prizeFeedback [data-prize-result]"), function (btn) {
+    btn.addEventListener("click", function () {
+      if (!prizeToken) return;
+      api("/api/wheel/feedback", { prize_token: prizeToken, result: btn.getAttribute("data-prize-result") })
+        .then(function () {
+          $("prizeFeedback").classList.remove("show");
+          try { localStorage.removeItem("muse-pool-prize"); } catch (e) {}
+          prizeToken = null;
+          setMsg($("wheelMsg"), "已记录，谢谢对账。");
+        }).catch(function (e) { setMsg($("wheelMsg"), e.message, true); });
+    });
+  });
+
   function refreshStats() {
-    refreshQueue();
+    refreshQueue(); refreshLeaderboard(); refreshWheel();
     return api("/api/stats").then(renderStats).catch(function () {
       $("statAvailable").textContent = "—";
     });
@@ -510,7 +759,7 @@
     var btn = this;
     btn.disabled = true;
     setMsg($("claimMsg"), "");
-    api("/api/claim", {}).then(function (got) {
+    api("/api/claim", { device_id: DEVICE_ID }).then(function (got) {
       showClaim(got);
       showToast("领到了，复制去兑换吧");
       refreshStats();
@@ -536,8 +785,8 @@
         }
         $("feedbackBox").classList.remove("show");
         try { localStorage.removeItem("muse-pool-claim"); } catch (e) {}
-        if (result === "success") setMsg($("claimMsg"), "恭喜开通！有闲置码记得放回来帮下一个人。");
-        else if (result === "fail") setMsg($("claimMsg"), "已记录，这个码会少发给后面的人。你可以再领一个；放自己的码有 6 小时优先曝光。");
+        if (result === "success") setMsg($("claimMsg"), "恭喜开通！已解锁转盘加抽 1 次和我的排名。有闲置码记得放回来帮下一个人。");
+        else if (result === "fail") setMsg($("claimMsg"), "已记录，这个码会少发给后面的人。已解锁转盘加抽 1 次，也可以再领一个；放自己的码有 6 小时优先曝光。");
         else setMsg($("claimMsg"), "已放回池子，谢谢。");
         currentClaim = null;
         refreshStats();
@@ -551,7 +800,9 @@
     var btn = this; btn.disabled = true;
     var pToken = null;
     try { pToken = localStorage.getItem("muse-pool-priority"); } catch (e) {}
-    api("/api/submit", { text: text, website: $("hpField").value, priority_token: pToken }).then(function (out) {
+    var nick = $("submitNickname").value.trim().slice(0, 20);
+    if (nick) { try { localStorage.setItem("muse-pool-nickname", nick); } catch (e) {} }
+    api("/api/submit", { text: text, website: $("hpField").value, priority_token: pToken, nickname: nick }).then(function (out) {
       if (out.priority_until) {
         try { localStorage.removeItem("muse-pool-priority"); } catch (e) {}
         $("priorityHint").style.display = "none";
@@ -615,6 +866,32 @@
           });
         });
       }).catch(function (e) { setMsg($("adminMsg"), e.message, true); });
+    });
+    $("adminWheelSaveBtn").addEventListener("click", function () {
+      var body = {};
+      var code = $("adminGuaranteedCode").value.trim();
+      if (code) body.guaranteed_code = code;
+      if ($("adminGuaranteedUses").value.trim()) body.guaranteed_uses = Number($("adminGuaranteedUses").value);
+      if ($("adminDailyQuota").value.trim()) body.daily_quota = Number($("adminDailyQuota").value);
+      if ($("adminWinRate").value.trim()) body.win_rate_percent = Number($("adminWinRate").value);
+      api("/api/admin/wheel-config", body, token()).then(function (out) {
+        setMsg($("adminWheelMsg"), "已保存：保证码 " + (out.guaranteed_masked || "未配置") +
+          "，剩余可兑 " + out.guaranteed_uses + " 次，每日名额 " + out.daily_quota +
+          "，中奖概率 " + out.win_rate_percent + "%。");
+        $("adminGuaranteedCode").value = "";
+        refreshWheel();
+      }).catch(function (e) { setMsg($("adminWheelMsg"), e.message, true); });
+    });
+    $("adminWheelLoadBtn").addEventListener("click", function () {
+      api("/api/admin/wheel-config", null, token()).then(function (out) {
+        var l = out.ledger || {};
+        setMsg($("adminWheelMsg"), "保证码 " + (out.guaranteed_masked || "未配置") +
+          "，剩余可兑 " + out.guaranteed_uses + " 次，每日名额 " + out.daily_quota +
+          "，中奖概率 " + out.win_rate_percent + "%。今日对账：抽奖 " + (l.spins_today || 0) +
+          " 次，中奖 " + (l.wins_today || 0) + "，已领取 " + (l.claimed_today || 0) +
+          "，过期未领 " + (l.expired_unclaimed || 0) + "；累计兑换成功 " + (l.redeem_success || 0) +
+          "，失败 " + (l.redeem_fail || 0) + "。");
+      }).catch(function (e) { setMsg($("adminWheelMsg"), e.message, true); });
     });
   }
 

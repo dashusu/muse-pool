@@ -12,6 +12,18 @@
 //   POST /api/queue/lookup     查自己码的排队进度 {text}（只回打码信息）
 //   POST /api/admin/priority   池主给码开/关优先曝光 {id, hours}，需 x-admin-token
 // 优先曝光：兑换反馈后发一张一次性优先券，放自己的码时带上 priority_token，该码 6 小时优先被领。
+// 留人三功能（2026-12-29）：
+//   反馈解锁：基础领码不锁、免费直达；领码回反馈（成功/失效）解锁转盘加抽 1 次和「我的排名」展示。
+//     加抽绑定具体领码记录，每码只触发一次，每天最多加 1 次，防自刷自兑。
+//   每日转盘：每天 1 次基础抽，当天领码回反馈（成功/失效）再加 1 次；免费抽不卖次数，
+//     概率与每日名额公示（GET /api/wheel/status），奖品是池主在管理后台配置的保证码
+//     （码值只存数据库 settings，不写进代码），中奖限时 2 小时领取，过期名额回池。
+//   贡献排行榜：放码可填昵称，按成功反馈数与有效放码数排名，失效下架的码不计分。
+//   GET  /api/leaderboard      贡献排行榜（公开）
+//   GET  /api/wheel/status     转盘公示：概率/每日名额/今日已中/剩余/我的次数（带 device_id 查询参数）
+//   POST /api/wheel/spin       抽奖 {device_id}
+//   POST /api/wheel/claim      领取中奖保证码 {prize_token}
+//   GET/POST /api/admin/wheel-config  池主配置保证码/额度/每日名额/中奖率，需 x-admin-token
 
 const ALLOWED_ORIGINS = [
   "https://dashusu.github.io",
@@ -69,6 +81,33 @@ async function ensureSchema(db) {
   if (!names.includes("priority_until")) {
     await db.prepare("ALTER TABLE codes ADD COLUMN priority_until INTEGER").run();
   }
+  if (!names.includes("nickname")) {
+    await db.prepare("ALTER TABLE codes ADD COLUMN nickname TEXT").run();
+  }
+  const claimCols = await db.prepare("PRAGMA table_info(claims)").all();
+  const claimNames = (claimCols.results || []).map((c) => c.name);
+  for (const [col, type] of [["device_hash", "TEXT"], ["ip_hash", "TEXT"], ["feedback_at", "INTEGER"]]) {
+    if (!claimNames.includes(col)) {
+      await db.prepare("ALTER TABLE claims ADD COLUMN " + col + " " + type).run();
+    }
+  }
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+  ).run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS wheel_spins (" +
+    "id INTEGER PRIMARY KEY AUTOINCREMENT, device_hash TEXT, ip_hash TEXT, day TEXT NOT NULL, " +
+    "kind TEXT NOT NULL, won INTEGER NOT NULL DEFAULT 0, prize_token_hash TEXT, " +
+    "created_at INTEGER NOT NULL, expires_at INTEGER, claimed_at INTEGER, " +
+    "source_claim_hash TEXT, redeem_result TEXT)"
+  ).run();
+  const spinCols = await db.prepare("PRAGMA table_info(wheel_spins)").all();
+  const spinNames = (spinCols.results || []).map((c) => c.name);
+  for (const col of ["source_claim_hash", "redeem_result"]) {
+    if (!spinNames.includes(col)) {
+      await db.prepare("ALTER TABLE wheel_spins ADD COLUMN " + col + " TEXT").run();
+    }
+  }
   schemaReady = true;
 }
 
@@ -89,6 +128,49 @@ async function rateLimit(db, req, action, limitPerHour) {
   await db.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(windowStart - 2).run();
   return true;
 }
+
+function clientIp(req) {
+  return req.headers.get("cf-connecting-ip") || "unknown";
+}
+async function deviceKey(req, deviceId) {
+  const deviceHash = deviceId ? await sha256Hex("device|" + String(deviceId).slice(0, 128)) : null;
+  const ipHash = await sha256Hex("ip|" + clientIp(req));
+  return { deviceHash, ipHash };
+}
+// 北京时间日期字符串，转盘按天重置
+function beijingDay(ts) {
+  return new Date((ts || Date.now()) + 8 * 3600000).toISOString().slice(0, 10);
+}
+function beijingDayStart(day) {
+  return Date.parse(day + "T00:00:00Z") - 8 * 3600000;
+}
+async function getSetting(db, key, fallback) {
+  const row = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
+  return row ? row.value : fallback;
+}
+async function setSetting(db, key, value) {
+  await db.prepare(
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).bind(key, String(value)).run();
+}
+async function wheelConfig(db) {
+  const quota = Math.max(0, Math.min(1000, parseInt(await getSetting(db, "wheel_daily_quota", "20"), 10) || 0));
+  const rate = Math.max(0, Math.min(100, Number(await getSetting(db, "wheel_win_rate", "10")) || 0));
+  const uses = Math.max(0, parseInt(await getSetting(db, "guaranteed_uses", "0"), 10) || 0);
+  const code = await getSetting(db, "guaranteed_code", "");
+  return { daily_quota: quota, win_rate_percent: rate, guaranteed_uses: uses, guaranteed_code: code };
+}
+// 反馈解锁：48 小时内有未反馈的领码记录（同设备或同 IP）就拦住
+async function pendingFeedback(db, deviceHash, ipHash) {
+  const since = Date.now() - 48 * 3600000;
+  const row = await db.prepare(
+    "SELECT c.code AS code, cl.created_at AS at FROM claims cl JOIN codes c ON c.id = cl.code_id " +
+    "WHERE cl.feedback IS NULL AND cl.created_at >= ? AND " +
+    "((? IS NOT NULL AND cl.device_hash = ?) OR cl.ip_hash = ?) ORDER BY cl.created_at DESC LIMIT 1"
+  ).bind(since, deviceHash, deviceHash, ipHash).first();
+  return row ? { masked: mask(row.code), claimed_at: row.at } : null;
+}
+const NEED_FEEDBACK_MSG = "领码不受影响。回来反馈兑换结果，还能解锁转盘加抽 1 次和我的排名展示。";
 
 async function stats(db) {
   const avail = await db
@@ -134,6 +216,7 @@ async function stats(db) {
     today_success: todaySuccess.n,
     today_submitted: todaySubmitted.n,
     online: true,
+    wheel: await wheelPublic(db),
     recent: (recent.results || []).map((r) => ({ masked: mask(r.code), at: r.at })),
     activity: (activity.results || []).map((r) => ({ masked: mask(r.code), type: r.type, at: r.at })),
   };
@@ -200,7 +283,7 @@ async function queueLookup(db, text) {
   return { found: true, total: pos.size, ...publicQueueItem(found, pos.get(found.id), now) };
 }
 
-async function claim(db) {
+async function claim(db, deviceHash, ipHash) {
   const rows = await db
     .prepare(
       "SELECT id, code, success_count, fail_count, claim_count, created_at, priority_until FROM codes " +
@@ -228,13 +311,17 @@ async function claim(db) {
     .bind(now, pick.id)
     .run();
   await db
-    .prepare("INSERT INTO claims (token_hash, code_id, created_at, feedback) VALUES (?, ?, ?, NULL)")
-    .bind(tokenHash, pick.id, now)
+    .prepare("INSERT INTO claims (token_hash, code_id, created_at, feedback, device_hash, ip_hash) VALUES (?, ?, ?, NULL, ?, ?)")
+    .bind(tokenHash, pick.id, now, deviceHash, ipHash)
     .run();
   return { code: pick.code, masked: mask(pick.code), claim_token: token, priority: !!(pick.priority_until && pick.priority_until > now) };
 }
 
-async function submit(db, text, priorityToken) {
+function cleanNickname(n) {
+  const t = String(n || "").replace(/[<>&"'\\]/g, "").trim().slice(0, 20);
+  return t || null;
+}
+async function submit(db, text, priorityToken, nickname) {
   const code = extractCode(text);
   if (!validCode(code)) return { error: "没认出邀请码，检查一下是不是 6 位字母数字" };
   const now = Date.now();
@@ -251,16 +338,21 @@ async function submit(db, text, priorityToken) {
   }
   const res = await db
     .prepare(
-      "INSERT INTO codes (code, success_count, fail_count, claim_count, created_at, disabled, priority_until) " +
-        "VALUES (?, 0, 0, 0, ?, 0, ?) ON CONFLICT(code) DO NOTHING"
+      "INSERT INTO codes (code, success_count, fail_count, claim_count, created_at, disabled, priority_until, nickname) " +
+        "VALUES (?, 0, 0, 0, ?, 0, ?, ?) ON CONFLICT(code) DO NOTHING"
     )
-    .bind(code, now, priorityUntil)
+    .bind(code, now, priorityUntil, cleanNickname(nickname))
     .run();
   const inserted = res.meta && res.meta.changes > 0;
   if (!inserted && priorityUntil) {
     // 码已在池里：优先券照样生效，刷新它的优先曝光
     await db.prepare("UPDATE codes SET priority_until = ?, disabled = 0, fail_count = 0 WHERE code = ?")
       .bind(priorityUntil, code).run();
+  }
+  const nick = cleanNickname(nickname);
+  if (!inserted && nick) {
+    await db.prepare("UPDATE codes SET nickname = ? WHERE code = ? AND (nickname IS NULL OR nickname = '')")
+      .bind(nick, code).run();
   }
   if (inserted) {
     const row = await db.prepare("SELECT id FROM codes WHERE code = ?").bind(code).first();
@@ -285,8 +377,8 @@ async function feedback(db, token, result) {
   if (row.feedback) return { error: "已经反馈过了" };
   const now = Date.now();
   await db
-    .prepare("UPDATE claims SET feedback = ? WHERE token_hash = ?")
-    .bind(result, tokenHash)
+    .prepare("UPDATE claims SET feedback = ?, feedback_at = ? WHERE token_hash = ?")
+    .bind(result, now, tokenHash)
     .run();
   if (result === "success") {
     await db.prepare("UPDATE codes SET success_count = success_count + 1 WHERE id = ?").bind(row.code_id).run();
@@ -312,6 +404,153 @@ async function feedback(db, token, result) {
   return { ok: true, priority_token: priorityToken, priority_hours: priorityToken ? 6 : 0 };
 }
 
+async function leaderboard(db) {
+  // 只算有效码：已下架/失败满2次的不计分，假码刷榜无效。分数 = 成功反馈*3 + 有效放码数
+  const rows = await db.prepare(
+    "SELECT nickname, COUNT(*) AS codes, COALESCE(SUM(success_count),0) AS success, " +
+    "COALESCE(SUM(claim_count),0) AS claims FROM codes " +
+    "WHERE nickname IS NOT NULL AND nickname != '' AND disabled = 0 AND fail_count < 2 " +
+    "GROUP BY nickname ORDER BY (COALESCE(SUM(success_count),0) * 3 + COUNT(*)) DESC, success DESC, codes DESC LIMIT 20"
+  ).all();
+  return {
+    leaders: (rows.results || []).map((r, i) => ({
+      rank: i + 1, nickname: r.nickname, codes: r.codes, success: r.success,
+      claims: r.claims, score: r.success * 3 + r.codes,
+    })),
+    rule: "分数 = 成功反馈×3 + 有效放码数；失效下架的码不计分",
+  };
+}
+
+async function wheelWinsToday(db, day) {
+  const now = Date.now();
+  // 已领取 + 未过期未领取的预留都占名额；过期未领的名额回池
+  const row = await db.prepare(
+    "SELECT COUNT(*) AS n FROM wheel_spins WHERE day = ? AND won = 1 AND (claimed_at IS NOT NULL OR expires_at > ?)"
+  ).bind(day, now).first();
+  return row.n;
+}
+async function wheelPublic(db) {
+  const cfg = await wheelConfig(db);
+  const day = beijingDay();
+  const wins = await wheelWinsToday(db, day);
+  const remaining = Math.max(0, Math.min(cfg.daily_quota - wins, cfg.guaranteed_uses));
+  return {
+    daily_quota: cfg.daily_quota,
+    win_rate_percent: cfg.win_rate_percent,
+    wins_today: wins,
+    remaining_today: remaining,
+    guaranteed_available: !!(cfg.guaranteed_code && cfg.guaranteed_uses > 0),
+    open: !!(cfg.guaranteed_code && remaining > 0 && cfg.win_rate_percent > 0),
+    prize: "保证能兑的 10 亿词元邀请码（池主码）",
+    rules: "每天 1 次基础抽，当天领码回反馈（成功/失效）再加 1 次；免费抽，不卖次数；中奖限时 2 小时领取，过期名额回池",
+  };
+}
+async function wheelStatus(db, deviceHash, ipHash, internal) {
+  const pub = await wheelPublic(db);
+  const day = beijingDay();
+  const spins = await db.prepare(
+    "SELECT kind FROM wheel_spins WHERE day = ? AND ((? IS NOT NULL AND device_hash = ?) OR ip_hash = ?)"
+  ).bind(day, deviceHash, deviceHash, ipHash).all();
+  const kinds = (spins.results || []).map((r) => r.kind);
+  const dayStart = beijingDayStart(day);
+  // 加抽绑定具体领码：今天反馈过、且没被加抽用过的领码记录才算，每码只触发一次
+  const fb = await db.prepare(
+    "SELECT cl.token_hash AS th FROM claims cl WHERE cl.feedback IN ('success','fail') AND cl.feedback_at >= ? AND " +
+    "((? IS NOT NULL AND cl.device_hash = ?) OR cl.ip_hash = ?) AND NOT EXISTS " +
+    "(SELECT 1 FROM wheel_spins ws WHERE ws.source_claim_hash = cl.token_hash) ORDER BY cl.feedback_at DESC LIMIT 1"
+  ).bind(dayStart, deviceHash, deviceHash, ipHash).first();
+  const bonusEarned = !!fb;
+  const bonusSource = fb ? fb.th : null;
+  const baseLeft = kinds.includes("base") ? 0 : 1;
+  const bonusLeft = bonusEarned && !kinds.includes("bonus") ? 1 : 0;
+  const pending = await pendingFeedback(db, deviceHash, ipHash);
+  return {
+    ...pub,
+    spins_left: baseLeft + bonusLeft,
+    base_left: baseLeft,
+    bonus_left: bonusLeft,
+    bonus_earned: bonusEarned,
+    bonus_source: internal ? bonusSource : undefined,
+    leaderboard_unlocked: bonusEarned || kinds.length > 0,
+    need_feedback: !!pending,
+    pending_masked: pending ? pending.masked : null,
+  };
+}
+async function wheelSpin(db, deviceHash, ipHash) {
+  const st = await wheelStatus(db, deviceHash, ipHash, true);
+  if (!st.open) return { error: st.guaranteed_available ? "今天保证码名额已抽完，明天再来" : "转盘奖品还没备好，池主配置保证码后开启", status: 409 };
+  if (st.spins_left <= 0) return { error: st.bonus_earned ? "今天次数用完了，明天再来" : "今天基础抽已用完；领码回反馈可再抽 1 次", status: 409 };
+  const kind = st.base_left > 0 ? "base" : "bonus";
+  const sourceClaim = kind === "bonus" ? st.bonus_source : null;
+  const cfg = await wheelConfig(db);
+  const won = Math.random() * 100 < cfg.win_rate_percent ? 1 : 0;
+  const now = Date.now();
+  const day = beijingDay(now);
+  let prizeToken = null, expiresAt = null;
+  if (won) {
+    // 再核一次名额，防并发超发
+    const wins = await wheelWinsToday(db, day);
+    if (wins >= cfg.daily_quota || cfg.guaranteed_uses <= 0) {
+      await db.prepare(
+        "INSERT INTO wheel_spins (device_hash, ip_hash, day, kind, won, created_at, source_claim_hash) VALUES (?, ?, ?, ?, 0, ?, ?)"
+      ).bind(deviceHash, ipHash, day, kind, now, sourceClaim).run();
+      return { ok: true, won: false, kind, message: "差一点，今天名额刚被抽完，明天再来" };
+    }
+    prizeToken = crypto.randomUUID() + crypto.randomUUID();
+    expiresAt = now + 2 * 3600000;
+  }
+  await db.prepare(
+    "INSERT INTO wheel_spins (device_hash, ip_hash, day, kind, won, prize_token_hash, created_at, expires_at, source_claim_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(deviceHash, ipHash, day, kind, won, prizeToken ? await sha256Hex(prizeToken) : null, now, expiresAt, sourceClaim).run();
+  if (!won) return { ok: true, won: false, kind, message: "没中。领码回反馈还能再抽 1 次" };
+  return {
+    ok: true, won: true, kind, prize_token: prizeToken, expires_at: expiresAt,
+    masked: mask(cfg.guaranteed_code),
+    message: "中奖了！保证能兑的 10 亿词元邀请码，2 小时内点领取，过期名额回池",
+  };
+}
+async function wheelClaim(db, prizeToken) {
+  const th = await sha256Hex(String(prizeToken || ""));
+  const row = await db.prepare(
+    "SELECT id, expires_at, claimed_at FROM wheel_spins WHERE prize_token_hash = ? AND won = 1"
+  ).bind(th).first();
+  if (!row) return { error: "中奖令牌无效", status: 400 };
+  if (row.claimed_at) return { error: "已经领取过了", status: 409 };
+  if (row.expires_at <= Date.now()) return { error: "领取已过期，名额已回池，明天再抽", status: 410 };
+  const cfg = await wheelConfig(db);
+  if (!cfg.guaranteed_code || cfg.guaranteed_uses <= 0) return { error: "保证码额度已用完，联系池主", status: 409 };
+  await db.prepare("UPDATE wheel_spins SET claimed_at = ? WHERE id = ?").bind(Date.now(), row.id).run();
+  await setSetting(db, "guaranteed_uses", cfg.guaranteed_uses - 1);
+  return { ok: true, code: cfg.guaranteed_code, masked: mask(cfg.guaranteed_code) };
+}
+
+async function wheelFeedback(db, prizeToken, result) {
+  if (!["success", "fail"].includes(result)) return { error: "反馈类型不对", status: 400 };
+  const th = await sha256Hex(String(prizeToken || ""));
+  const row = await db.prepare(
+    "SELECT id, claimed_at, redeem_result FROM wheel_spins WHERE prize_token_hash = ? AND won = 1"
+  ).bind(th).first();
+  if (!row) return { error: "中奖令牌无效", status: 400 };
+  if (!row.claimed_at) return { error: "先领取保证码再反馈兑换结果", status: 409 };
+  if (row.redeem_result) return { error: "已经反馈过了", status: 409 };
+  await db.prepare("UPDATE wheel_spins SET redeem_result = ? WHERE id = ?").bind(result, row.id).run();
+  return { ok: true };
+}
+async function wheelLedger(db) {
+  const day = beijingDay();
+  const now = Date.now();
+  const q = async (sql, binds) => (await db.prepare(sql).bind(...(binds || [])).first()).n;
+  return {
+    day,
+    spins_today: await q("SELECT COUNT(*) AS n FROM wheel_spins WHERE day = ?", [day]),
+    wins_today: await q("SELECT COUNT(*) AS n FROM wheel_spins WHERE day = ? AND won = 1", [day]),
+    claimed_today: await q("SELECT COUNT(*) AS n FROM wheel_spins WHERE day = ? AND won = 1 AND claimed_at IS NOT NULL", [day]),
+    expired_unclaimed: await q("SELECT COUNT(*) AS n FROM wheel_spins WHERE day = ? AND won = 1 AND claimed_at IS NULL AND expires_at <= ?", [day, now]),
+    redeem_success: await q("SELECT COUNT(*) AS n FROM wheel_spins WHERE redeem_result = 'success'"),
+    redeem_fail: await q("SELECT COUNT(*) AS n FROM wheel_spins WHERE redeem_result = 'fail'"),
+  };
+}
+
 function isAdmin(req, env) {
   const given = req.headers.get("x-admin-token") || "";
   return !!env.ADMIN_TOKEN && given.length === env.ADMIN_TOKEN.length && given === env.ADMIN_TOKEN;
@@ -330,6 +569,29 @@ export default {
       if (path === "/" || path === "/api/health") return json({ ok: true, service: "muse-pool-api" }, 200, origin);
       if (path === "/api/stats" && req.method === "GET") return json(await stats(db), 200, origin);
       if (path === "/api/queue" && req.method === "GET") return json(await queue(db), 200, origin);
+      if (path === "/api/leaderboard" && req.method === "GET") return json(await leaderboard(db), 200, origin);
+      if (path === "/api/wheel/status" && req.method === "GET") {
+        const { deviceHash, ipHash } = await deviceKey(req, url.searchParams.get("device_id"));
+        return json(await wheelStatus(db, deviceHash, ipHash), 200, origin);
+      }
+      if (path === "/api/wheel/spin" && req.method === "POST") {
+        if (!(await rateLimit(db, req, "wheel", 10))) return json({ error: "抽太勤了，过一小时再来" }, 429, origin);
+        const body = await req.json().catch(() => ({}));
+        const { deviceHash, ipHash } = await deviceKey(req, body.device_id);
+        const out = await wheelSpin(db, deviceHash, ipHash);
+        return json(out, out.error ? (out.status || 400) : 200, origin);
+      }
+      if (path === "/api/wheel/feedback" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const out = await wheelFeedback(db, body.prize_token, body.result);
+        return json(out, out.error ? (out.status || 400) : 200, origin);
+      }
+      if (path === "/api/wheel/claim" && req.method === "POST") {
+        if (!(await rateLimit(db, req, "wheelclaim", 10))) return json({ error: "领太勤了" }, 429, origin);
+        const body = await req.json().catch(() => ({}));
+        const out = await wheelClaim(db, body.prize_token);
+        return json(out, out.error ? (out.status || 400) : 200, origin);
+      }
       if (path === "/api/queue/lookup" && req.method === "POST") {
         if (!(await rateLimit(db, req, "lookup", 30))) return json({ error: "查太勤了，过一小时再来" }, 429, origin);
         const body = await req.json().catch(() => ({}));
@@ -339,7 +601,10 @@ export default {
 
       if (path === "/api/claim" && req.method === "POST") {
         if (!(await rateLimit(db, req, "claim", 10))) return json({ error: "领太勤了，过一小时再来" }, 429, origin);
-        const got = await claim(db);
+        const body = await req.json().catch(() => ({}));
+        const { deviceHash, ipHash } = await deviceKey(req, body.device_id);
+        // 基础领码不锁：反馈解锁的是转盘加抽和我的排名，不是领码本身
+        const got = await claim(db, deviceHash, ipHash);
         if (!got) return json({ error: "池子暂时空了，晚点再来看看" }, 404, origin);
         return json(got, 200, origin);
       }
@@ -348,7 +613,7 @@ export default {
         if (!(await rateLimit(db, req, "submit", 5))) return json({ error: "放码太勤了，过一小时再来" }, 429, origin);
         const body = await req.json().catch(() => ({}));
         if (body.website) return json({ ok: true }, 200, origin); // 蜜罐字段，机器人填了就假装成功
-        const out = await submit(db, body.text, body.priority_token);
+        const out = await submit(db, body.text, body.priority_token, body.nickname);
         return json(out, out.error ? 400 : 200, origin);
       }
 
@@ -390,6 +655,40 @@ export default {
           const until = hours > 0 ? Date.now() + hours * 3600000 : null;
           await db.prepare("UPDATE codes SET priority_until = ? WHERE id = ?").bind(until, body.id).run();
           return json({ ok: true, priority_until: until }, 200, origin);
+        }
+        if (path === "/api/admin/wheel-config" && req.method === "GET") {
+          const cfg = await wheelConfig(db);
+          return json({
+            daily_quota: cfg.daily_quota, win_rate_percent: cfg.win_rate_percent,
+            guaranteed_uses: cfg.guaranteed_uses,
+            guaranteed_masked: cfg.guaranteed_code ? mask(cfg.guaranteed_code) : null,
+            wheel: await wheelPublic(db),
+            ledger: await wheelLedger(db),
+          }, 200, origin);
+        }
+        if (path === "/api/admin/wheel-config" && req.method === "POST") {
+          const body = await req.json().catch(() => ({}));
+          if (body.guaranteed_code != null && String(body.guaranteed_code).trim() !== "") {
+            const code = extractCode(body.guaranteed_code);
+            if (!validCode(code)) return json({ error: "保证码格式不对，应为 6 位字母数字" }, 400, origin);
+            await setSetting(db, "guaranteed_code", code);
+          }
+          if (body.guaranteed_uses != null) {
+            const u = Math.max(0, Math.min(10000, parseInt(body.guaranteed_uses, 10) || 0));
+            await setSetting(db, "guaranteed_uses", u);
+          }
+          if (body.daily_quota != null) {
+            const q = Math.max(0, Math.min(1000, parseInt(body.daily_quota, 10) || 0));
+            await setSetting(db, "wheel_daily_quota", q);
+          }
+          if (body.win_rate_percent != null) {
+            const r = Math.max(0, Math.min(100, Number(body.win_rate_percent) || 0));
+            await setSetting(db, "wheel_win_rate", r);
+          }
+          const cfg = await wheelConfig(db);
+          return json({ ok: true, daily_quota: cfg.daily_quota, win_rate_percent: cfg.win_rate_percent,
+            guaranteed_uses: cfg.guaranteed_uses,
+            guaranteed_masked: cfg.guaranteed_code ? mask(cfg.guaranteed_code) : null }, 200, origin);
         }
         if (path === "/api/admin/toggle" && req.method === "POST") {
           const body = await req.json().catch(() => ({}));
