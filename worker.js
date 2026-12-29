@@ -238,12 +238,21 @@ async function stats(db) {
 }
 
 function queueScore(c, now) {
+  // 人性化轮换（2026-12-29 William 拍板）：新码保底曝光、久未被领的码往前提，
+  // 老码被领多次后权重回落轮换，不长期霸榜；反馈成功仍加分保成功率。
   let w = 1;
   if (c.priority_until && c.priority_until > now) w += 10;
-  if (now - c.created_at < 48 * 3600000) w += 2;
+  const ageH = (now - c.created_at) / 3600000;
+  if (ageH < 48) w += 4; // 新码保底：48 小时内强曝光
+  else if (ageH < 24 * 7) w += 2;
+  if (c.claim_count === 0) w += 3; // 从没被领过优先给机会
+  else if (c.claim_count <= 2) w += 1;
+  else w -= Math.min(2, (c.claim_count - 2) * 0.3); // 被领多次轮换回落
+  const idleH = c.last_claimed_at ? (now - c.last_claimed_at) / 3600000 : ageH;
+  if (idleH > 72) w += 2; // 久未被领往前提
+  else if (idleH > 24) w += 1;
   if (c.success_count > 0 && c.fail_count === 0) w += 2;
-  if (c.claim_count === 0) w += 1;
-  return w;
+  return Math.max(0.2, w);
 }
 function queueStatus(c, now) {
   if (c.disabled || c.fail_count >= 2) return "已下架";
@@ -303,7 +312,7 @@ async function queueLookup(db, text) {
 async function claim(db, deviceHash, ipHash) {
   const rows = await db
     .prepare(
-      "SELECT id, code, success_count, fail_count, claim_count, created_at, priority_until FROM codes " +
+      "SELECT id, code, success_count, fail_count, claim_count, created_at, last_claimed_at, priority_until FROM codes " +
         "WHERE disabled = 0 AND fail_count < 2 ORDER BY created_at DESC LIMIT 500"
     )
     .all();
