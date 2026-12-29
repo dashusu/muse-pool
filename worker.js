@@ -71,7 +71,9 @@ function validCode(code) {
 
 // 读接口内存缓存：D1 免费额度按行读取计费，首页每次刷新 stats+queue+排行榜+转盘
 // 全表扫多遍会把每日行读取额度打满（2026-12-29 凌晨实测全站 500，health 正常）。
-// 公开读接口缓存 30 秒，写操作后主动失效。
+// 公开读接口缓存 5 分钟，写操作不清缓存（2026-12-29 额度二次刷爆后改：
+// 写操作频繁时清缓存等于没缓存，每个访客扫全表把 D1 免费行读取打满。
+// 统计数字最多延迟 5 分钟，领码/放码本身走实时查询不受影响）。
 const readCache = new Map();
 async function cached(key, ttlMs, fn) {
   const hit = readCache.get(key);
@@ -80,7 +82,7 @@ async function cached(key, ttlMs, fn) {
   readCache.set(key, { at: Date.now(), value });
   return value;
 }
-function bustCache() { readCache.clear(); }
+function bustCache() { /* 不再清缓存，见上 */ }
 
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -128,6 +130,10 @@ async function ensureSchema(db) {
     "CREATE INDEX IF NOT EXISTS idx_events_type_time ON events (type, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_claims_feedback ON claims (feedback, feedback_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_wheel_day ON wheel_spins (day, won)",
+    "CREATE INDEX IF NOT EXISTS idx_claims_device ON claims (device_hash, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_claims_ip ON claims (ip_hash, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_wheel_device ON wheel_spins (device_hash, day)",
+    "CREATE INDEX IF NOT EXISTS idx_wheel_ip ON wheel_spins (ip_hash, day)",
   ]) {
     try { await db.prepare(sql).run(); } catch (e) { /* 索引建不上不挡服务 */ }
   }
@@ -147,8 +153,10 @@ async function rateLimit(db, req, action, limitPerHour) {
     )
     .bind(key, windowStart)
     .run();
-  // 顺手清掉两小时前的限流记录，避免表无限长
-  await db.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(windowStart - 2).run();
+  // 偶尔清掉两小时前的限流记录，避免表无限长（每次都删会扫表费额度）
+  if (Math.random() < 0.02) {
+    await db.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(windowStart - 2).run();
+  }
   return true;
 }
 
@@ -196,7 +204,7 @@ async function pendingFeedback(db, deviceHash, ipHash) {
 const NEED_FEEDBACK_MSG = "领码不受影响。回来反馈兑换结果，还能解锁转盘加抽 1 次和我的排名展示。";
 
 async function stats(db) {
-  return cached("stats", 30000, async () => {
+  return cached("stats", 300000, async () => {
     const now = Date.now();
     const dayStart = now - 24 * 3600000;
     // 单次扫描聚合，别每项指标各扫一遍全表（D1 行读取额度）
@@ -204,14 +212,14 @@ async function stats(db) {
       "SELECT COUNT(*) AS total, " +
       "COALESCE(SUM(CASE WHEN disabled = 0 AND fail_count < 2 THEN 1 ELSE 0 END),0) AS avail, " +
       "COALESCE(SUM(CASE WHEN disabled = 0 AND fail_count < 2 AND priority_until > ? THEN 1 ELSE 0 END),0) AS priority, " +
-      "COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END),0) AS today_submitted FROM codes"
+      "COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END),0) AS today_submitted, " +
+      "COALESCE(SUM(claim_count),0) AS claim_total FROM codes"
     ).bind(now, dayStart).first();
     const e = await db.prepare(
       "SELECT COALESCE(SUM(CASE WHEN type = 'success' THEN 1 ELSE 0 END),0) AS success, " +
       "COALESCE(SUM(CASE WHEN type = 'fail' THEN 1 ELSE 0 END),0) AS fail, " +
       "COALESCE(SUM(CASE WHEN type = 'success' AND created_at >= ? THEN 1 ELSE 0 END),0) AS today_success FROM events"
     ).bind(dayStart).first();
-    const claims = await db.prepare("SELECT COUNT(*) AS n FROM claims").first();
     const activity = await db.prepare(
       "SELECT c.code AS code, e.type AS type, e.created_at AS at FROM events e JOIN codes c ON c.id = e.code_id " +
       "ORDER BY e.created_at DESC LIMIT 30"
@@ -223,7 +231,7 @@ async function stats(db) {
       submitted_total: c.total,
       success_total: e.success,
       fail_total: e.fail,
-      claim_total: claims.n,
+      claim_total: c.claim_total,
       priority_active: c.priority,
       success_rate: fbTotal ? Math.round((e.success / fbTotal) * 100) : null,
       today_success: e.today_success,
@@ -262,6 +270,9 @@ function queueStatus(c, now) {
   return "排队中";
 }
 async function queueRows(db) {
+  return cached("queueRows", 300000, () => queueRowsFresh(db));
+}
+async function queueRowsFresh(db) {
   const rows = await db
     .prepare(
       "SELECT id, code, success_count, fail_count, claim_count, created_at, last_claimed_at, disabled, priority_until " +
@@ -291,7 +302,7 @@ function publicQueueItem(c, position, now) {
   };
 }
 async function queue(db) {
-  return cached("queue", 30000, async () => {
+  return cached("queue", 300000, async () => {
   const { live, pos, now } = await queueRows(db);
   return {
     total: live.length,
@@ -384,11 +395,10 @@ async function submit(db, text, priorityToken, nickname) {
     const row = await db.prepare("SELECT id FROM codes WHERE code = ?").bind(code).first();
     if (row) await db.prepare("INSERT INTO events (type, code_id, created_at) VALUES ('submit', ?, ?)").bind(row.id, now).run();
   }
-  const { pos } = await queueRows(db);
-  const row2 = await db.prepare("SELECT id FROM codes WHERE code = ?").bind(code).first();
+  // 不再为报排队位置扫全表（省 D1 行读取）；位置在排队区/查询里看，缓存最多延迟 5 分钟
   return {
     ok: true, masked: mask(code), duplicate: !inserted,
-    priority_until: priorityUntil, position: row2 ? pos.get(row2.id) || null : null, total: pos.size,
+    priority_until: priorityUntil, position: null, total: null,
   };
 }
 
@@ -431,7 +441,7 @@ async function feedback(db, token, result) {
 }
 
 async function leaderboard(db) {
-  return cached("leaderboard", 30000, () => leaderboardFresh(db));
+  return cached("leaderboard", 300000, () => leaderboardFresh(db));
 }
 async function leaderboardFresh(db) {
   // 只算有效码：已下架/失败满2次的不计分，假码刷榜无效。分数 = 成功反馈*3 + 有效放码数
@@ -459,7 +469,7 @@ async function wheelWinsToday(db, day) {
   return row.n;
 }
 async function wheelPublic(db) {
-  return cached("wheelPublic", 15000, () => wheelPublicFresh(db));
+  return cached("wheelPublic", 60000, () => wheelPublicFresh(db));
 }
 async function wheelPublicFresh(db) {
   const cfg = await wheelConfig(db);
