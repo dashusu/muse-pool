@@ -287,7 +287,7 @@ async function queue(db) {
   return {
     total: live.length,
     priority_active: live.filter((c) => c.priority_until && c.priority_until > now).length,
-    queue: live.slice(0, 100).map((c) => publicQueueItem(c, pos.get(c.id), now)),
+    queue: live.slice(0, 66).map((c) => publicQueueItem(c, pos.get(c.id), now)),
   };
   });
 }
