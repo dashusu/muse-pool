@@ -153,8 +153,7 @@
   </div>
 
   <p class="empty" id="statsExtra" style="margin:-6px 0 14px"></p>
-  <p class="empty" id="visitStats" style="margin:-10px 0 14px"></p>
-
+  
   <div class="card" id="ownerCard" style="display:none">
     <h2>池主推荐码</h2>
     <p class="hint">这是池主自己的邀请码，保证能兑，还剩 <b id="ownerUses">—</b> 次。注册后 48 小时内填，双方各得 10 亿词元。</p>
@@ -304,6 +303,7 @@
     <div class="submit-row">
       <button type="button" class="btn btn-ghost" id="adminSeedBtn">批量放码</button>
       <button type="button" class="btn btn-ghost" id="adminListBtn">查看码列表</button>
+      <button type="button" class="btn btn-ghost" id="adminVisitBtn">查看访问统计</button>
       <button type="button" class="btn btn-ghost" id="adminMigrateBtn">复制数据到Turso</button>
     </div>
     <h3 style="margin:22px 0 6px">转盘保证码配置</h3>
@@ -967,11 +967,15 @@ var xy=document.querySelector('a[href="xiaoyuan.html"]');if(xy)xy.addEventListen
 var sent=false;function dwell(){if(sent)return;sent=true;send("dwell",Math.round((Date.now()-t0)/1000));}
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")dwell();});
 window.addEventListener("pagehide",dwell);
-fetch(API+"/api/track/stats").then(function(r){return r.json()}).then(function(s){
-var el=document.getElementById("visitStats");if(!el)return;
-el.textContent="今日访问 "+s.muse_visits_today+" · 总访问 "+s.muse_visits_total+" · 点进小元池 "+s.xy_clicks_today+" 次（今日）"+(s.muse_dwell_avg_sec?" · 平均停留 "+s.muse_dwell_avg_sec+" 秒":"");
-}).catch(function(){});
 })();
+</script>
+<script>
+document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById("adminVisitBtn");if(!b)return;b.addEventListener("click",function(){
+var tok=document.getElementById("adminToken").value;var msg=document.getElementById("adminMsg");
+fetch("https://muse-pool-api.dashusu912.workers.dev/api/track/stats",{headers:{"x-admin-token":tok}}).then(function(r){return r.json()}).then(function(s){
+if(s.error){msg.textContent=s.error;return;}
+msg.textContent="Muse池 今日访问 "+s.muse_visits_today+" / 总 "+s.muse_visits_total+" / 平均停留 "+s.muse_dwell_avg_sec+"秒；小元池 今日访问 "+s.xiaoyuan_visits_today+" / 总 "+s.xiaoyuan_visits_total+" / 平均停留 "+s.xiaoyuan_dwell_avg_sec+"秒；今日点进小元 "+s.xy_clicks_today+" 次 / 总 "+s.xy_clicks_total+" 次";
+}).catch(function(){msg.textContent="统计读取失败";});});});
 </script>
 </body>
 </html>

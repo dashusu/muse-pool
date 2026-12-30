@@ -820,7 +820,7 @@ export default {
       if (path === "/" || path === "/api/health") return json({ ok: true, service: "muse-pool-api" }, 200, origin);
       if (path === "/api/stats" && req.method === "GET") return json(await stats(db), 200, origin);
       if (path === "/api/track" && req.method === "POST") { const b = await req.json().catch(()=>({})); return json(await trackAdd(db,b), 200, origin); }
-      if (path === "/api/track/stats" && req.method === "GET") return json(await trackStats(db), 200, origin);
+      if (path === "/api/track/stats" && req.method === "GET") { if (!isAdmin(req, env)) return json({error:"需要池主口令"},401,origin); return json(await trackStats(db), 200, origin); }
       if (path === "/api/xy/stats" && req.method === "GET") return json(await xyStats(db), 200, origin);
       if (path === "/api/xy/queue" && req.method === "GET") return json(await xyQueue(db), 200, origin);
       if (path === "/api/xy/claim" && req.method === "POST") { const r = await xyClaim(db); return json(r, r.status||200, origin); }
