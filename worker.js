@@ -786,8 +786,12 @@ export default {
       if (path.startsWith("/api/admin/")) {
         if (!isAdmin(req, env)) return json({ error: "池主口令不对" }, 401, origin);
         if (path === "/api/admin/migrate-turso" && req.method === "POST") {
-          const report = await migrateToTurso(env);
-          return json({ ok: true, report }, 200, origin);
+          try {
+            const report = await migrateToTurso(env);
+            return json({ ok: true, report }, 200, origin);
+          } catch (e) {
+            return json({ error: "复制失败：" + (e && e.message ? e.message : String(e)) }, 500, origin);
+          }
         }
         if (path === "/api/admin/seed" && req.method === "POST") {
           const body = await req.json().catch(() => ({}));
