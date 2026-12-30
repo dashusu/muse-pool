@@ -137,6 +137,28 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   @media (max-width:520px){.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:24px}
     .code-box .code{font-size:30px}.feedback .row{flex-direction:column}}
+
+  .nav-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:38px}
+  .nav-card{display:block;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 14px;text-decoration:none;color:var(--text);text-align:center}
+  .nav-card b{display:block;font-size:17px;color:var(--accent)}
+  .nav-card span{display:block;font-size:13px;color:var(--dim);margin-top:4px}
+  @media (max-width:520px){.nav-cards{grid-template-columns:1fr}}
+
+  /* 左右布局：桌面右侧栏露关键词，手机横排小入口 */
+  .side-nav{display:flex;gap:8px;margin:16px 0 4px;flex-wrap:wrap}
+  .side-card{flex:1 1 30%;min-width:100px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;text-decoration:none;color:var(--text);text-align:center}
+  .side-card b{display:block;font-size:15px;color:var(--accent)}
+  .side-card span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+  .side-ad{flex:1 1 100%;text-align:center;color:var(--dim);font-size:12px;border:1px dashed var(--border);border-radius:14px;padding:8px}
+  .side-ad a{color:var(--accent)}
+  @media (min-width:1024px){
+    main{max-width:1060px;position:relative;padding-right:272px}
+    .side-nav{position:absolute;top:96px;right:18px;width:232px;flex-direction:column;flex-wrap:nowrap;margin:0}
+    .side-card{flex:none;text-align:left;padding:14px 16px}
+    .side-card b{font-size:17px}
+    .side-card span{font-size:13px}
+    .side-ad{flex:none;padding:14px 10px;line-height:1.7}
+  }
 </style>
 </head>
 <body>
@@ -150,6 +172,14 @@
 
   <h1>没邀请码？<br />从池子里领一个</h1>
   <p class="lede">Muse 现在是邀请制。这里的码都是大家免费放进来的：领一个去开通，用完回来报一声结果；你手里有闲置码，也放进来帮下一个人。不用登录，不收钱。</p>
+  <aside class="side-nav" aria-label="更多内容">
+    <a class="side-card" href="guide.html"><b>新手教程</b><span>注册 · 兑码 · 避坑</span></a>
+    <a class="side-card" href="play.html"><b>玩法攻略</b><span>指令模板 · 定时任务</span></a>
+    <a class="side-card" href="group.html"><b>玩家交流群</b><span>领码放码 · 交流</span></a>
+    <a class="side-card" href="xiaoyuan.html"><b>小元邀请码池</b><span>腾讯小元 · 免费领</span></a>
+    <div class="side-ad">广告位招租<br /><a href="https://x.com/dashusu618" target="_blank" rel="noopener">联系池主 @dashusu618</a></div>
+  </aside>
+
 
   <a href="xiaoyuan.html" style="display:block;background:linear-gradient(135deg,#ff7a18,#ff3d68);color:#fff;text-decoration:none;border-radius:14px;padding:16px 18px;margin:14px 0 18px;box-shadow:0 6px 18px rgba(255,61,104,.35)">
     <span style="display:block;font-size:20px;font-weight:800;line-height:1.3">腾讯小元邀请码池 →</span>
@@ -274,45 +304,8 @@
   </section>
 
 
-  <section class="block">
-    <h2>新手开通教程：怎么注册 Muse</h2>
-    <p class="hint" style="color:var(--dim);font-size:14px;margin:0 0 12px">先说清一个误会：邀请码不是进门钥匙，是新人奖励。注册时表单里没有填码的地方是正常的，注册完 48 小时内去设置里兑换，双方各得 10 亿词元。</p>
-    <ol class="steps">
-      <li><span class="step-no">1</span><p>先领码存好<span>在本页领一个码，复制存到备忘录。一定要复制粘贴，别手抄，I 和 1、O 和 0 最容易抄错。先存码再注册，免得注册完找不到码。</span></p></li>
-      <li><span class="step-no">2</span><p>注册账号<span>去 muse.ai/join 注册，或下载 Muse App（iPhone 需 iOS 18 以上、安卓需 Android 10 以上，老设备直接用网页版）。须满 18 岁；年龄验证可能走 Instagram、Facebook 或信用卡等途径，以页面提示为准。中国大陆暂未开放，注册前先确认自己所在地区可用。</span></p></li>
-      <li><span class="step-no">3</span><p>48 小时内兑换<span>注册后尽快兑换，别拖过 48 小时。App 里：设置 → Redeem token；网页版：Settings → General → Usage → Redeem invite code。粘贴刚才存的码提交，一个账号只能兑一次，兑成功后入口会消失，这是正常的。</span></p></li>
-      <li><span class="step-no">4</span><p>回来反馈 + 放码<span>兑成功或失效，都回本页点一下反馈，帮后面的人避开失效码。开通后你自己的邀请码有闲置次数，也放回池子，顺手帮下一个人。</span></p></li>
-      <li><span class="step-no">5</span><p>开通后先做这三件<span>先跟它自我介绍（你是谁、做什么、说话习惯）；再连上邮箱、日历、GitHub 等常用账号；然后交代一个每天自动跑的小任务，比如晨间简报，先感受它主动干活的样子。</span></p></li>
-    </ol>
-    <div class="pitfall">避坑：收费卖码的一律别信，码本身免费；领到的码失效了就回来点失效反馈、换一个，别连着试一串旧码；任何让你先付押金、扫码付款才给码的，都是套路。</div>
-  </section>
-
-  <section class="block">
-    <h2>Muse 玩法攻略：开通后这样交代它</h2>
-    <p class="hint" style="color:var(--dim);font-size:14px;margin:0 0 12px">Muse 不是只会聊天的助手，它能连你的邮箱日历、后台定时干活、做网页、盯价格。把下面任意一句复制发给它，改成你的事就能用。</p>
-    <ul class="tpl-list">
-      <li class="tpl"><b>每日简报</b><p class="what">每天早上自动汇总天气、新闻和你关心的事，醒来先看一页。</p><p class="cmd">每天早上8点给我一份简报：今天天气、我关心的行业新闻3条、我今天的日程安排，控制在一页内。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="每天早上8点给我一份简报：今天天气、我关心的行业新闻3条、我今天的日程安排，控制在一页内。">复制这句</button></li>
-      <li class="tpl"><b>盯价格提醒</b><p class="what">盯商品、机票、币价，降到你的价位主动喊你，不用自己刷。</p><p class="cmd">帮我盯着这个商品的价格，降到我说的价位以下就提醒我，并附上链接。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="帮我盯着这个商品的价格，降到我说的价位以下就提醒我，并附上链接。">复制这句</button></li>
-      <li class="tpl"><b>定时提醒跟进</b><p class="what">交代一次，到点提醒，还能持续跟进一件事的进展。</p><p class="cmd">明天下午3点提醒我交材料；如果我没回你，晚上8点再提醒一次。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="明天下午3点提醒我交材料；如果我没回你，晚上8点再提醒一次。">复制这句</button></li>
-      <li class="tpl"><b>做网页小工具</b><p class="what">一句话做个能打开用的网页：记账、打卡、抽奖、计算器都行。</p><p class="cmd">帮我做一个记账网页，能记收入支出、按月汇总，手机上也能用。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="帮我做一个记账网页，能记收入支出、按月汇总，手机上也能用。">复制这句</button></li>
-      <li class="tpl"><b>写文案出图</b><p class="what">发帖、朋友圈、商品文案一并出，还能配封面图。</p><p class="cmd">帮我写一条卖二手相机的文案，标题抓眼、正文写清成色和价格，再配一张封面图。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="帮我写一条卖二手相机的文案，标题抓眼、正文写清成色和价格，再配一张封面图。">复制这句</button></li>
-      <li class="tpl"><b>整理文件资料</b><p class="what">把一堆文件、聊天记录、网页整理成清单或表格。</p><p class="cmd">把我发你的这些资料整理成一张表格，按时间排序，重复的标出来。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="把我发你的这些资料整理成一张表格，按时间排序，重复的标出来。">复制这句</button></li>
-      <li class="tpl"><b>查资料做对比</b><p class="what">买东西、选方案前先查一圈，给结论不给一堆链接。</p><p class="cmd">帮我对比这三款手机的价格和口碑，最后告诉我哪款更适合我，理由说清。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="帮我对比这三款手机的价格和口碑，最后告诉我哪款更适合我，理由说清。">复制这句</button></li>
-      <li class="tpl"><b>连邮箱和日历</b><p class="what">连上后能帮你找邮件、排日程、提前提醒开会。</p><p class="cmd">帮我找上周那封带合同附件的邮件，并把里面的截止日期加到我的日历提醒里。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="帮我找上周那封带合同附件的邮件，并把里面的截止日期加到我的日历提醒里。">复制这句</button></li>
-      <li class="tpl"><b>信息雷达</b><p class="what">盯一个领域的新消息，有值得看的才推给你。</p><p class="cmd">每天帮我扫一遍AI工具的新动态，只推真正能省时间的，附出处链接。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="每天帮我扫一遍AI工具的新动态，只推真正能省时间的，附出处链接。">复制这句</button></li>
-      <li class="tpl"><b>后台定时干活</b><p class="what">设好任务它自己跑，跑完回来汇报，你不用守着。</p><p class="cmd">每天晚上10点把我今天的待办完成情况汇总一遍，没做完的排到明天。</p><button type="button" class="btn btn-ghost btn-small tpl-copy" data-copy="每天晚上10点把我今天的待办完成情况汇总一遍，没做完的排到明天。">复制这句</button></li>
-    </ul>
-  </section>
-
-  <section class="block">
-    <h2>玩家交流群</h2>
-    <div class="group-box">
-      <!-- 群二维码图片预留位置：群建好后把二维码图片放这里，例如 <img src="group-qr.png" alt="交流群二维码" style="width:180px"> -->
-      <p style="margin:0">交流群筹备中，群建好后入口放这里。<br />领码放码、注册避坑、玩法交流，到时候都在群里聊。</p>
-    </div>
-  </section>
-
   <div class="ad-slot">广告位招租，联系池主 <a href="https://x.com/dashusu618" target="_blank" rel="noopener">@dashusu618</a></div>
+
 
   <section class="block">
     <h2>常见问题</h2>
