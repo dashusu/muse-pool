@@ -618,6 +618,12 @@ async function xyQueue(db) {
   return { total: total.n, queue: rows.map((r,i)=>({ position:i+1, masked: mask(r.code), claim_count:r.claim_count, success_count:r.success_count, fail_count:r.fail_count })) };
 }
 
+// ---- 访问统计（2026-12-30 全套：两页访问/小元横幅点击/停留时长）----
+async function trackEnsure(db){await db.prepare("CREATE TABLE IF NOT EXISTS analytics (id INTEGER PRIMARY KEY AUTOINCREMENT, page TEXT, event TEXT, dwell INTEGER DEFAULT 0, created_at INTEGER)").run();}
+async function trackAdd(db,b){await trackEnsure(db);var page=["muse","xiaoyuan"].includes(b.page)?b.page:"muse";var ev=["visit","xy_click","dwell"].includes(b.event)?b.event:"visit";var dwell=Math.max(0,Math.min(3600,parseInt(b.dwell)||0));await db.prepare("INSERT INTO analytics (page,event,dwell,created_at) VALUES (?,?,?,?)").bind(page,ev,dwell,Date.now()).run();return{ok:true};}
+async function trackStats(db){await trackEnsure(db);var start=beijingDayStart(beijingDay());async function q(sql,bind){var r=await db.prepare(sql).bind(...(bind||[])).first();return r?Object.values(r)[0]||0:0;}
+return{muse_visits_today:await q("SELECT COUNT(*) FROM analytics WHERE page='muse' AND event='visit' AND created_at>=?",[start]),muse_visits_total:await q("SELECT COUNT(*) FROM analytics WHERE page='muse' AND event='visit'"),xiaoyuan_visits_today:await q("SELECT COUNT(*) FROM analytics WHERE page='xiaoyuan' AND event='visit' AND created_at>=?",[start]),xiaoyuan_visits_total:await q("SELECT COUNT(*) FROM analytics WHERE page='xiaoyuan' AND event='visit'"),xy_clicks_today:await q("SELECT COUNT(*) FROM analytics WHERE event='xy_click' AND created_at>=?",[start]),xy_clicks_total:await q("SELECT COUNT(*) FROM analytics WHERE event='xy_click'"),muse_dwell_avg_sec:Math.round(await q("SELECT AVG(dwell) FROM analytics WHERE page='muse' AND event='dwell' AND dwell>0")),xiaoyuan_dwell_avg_sec:Math.round(await q("SELECT AVG(dwell) FROM analytics WHERE page='xiaoyuan' AND event='dwell' AND dwell>0"))};}
+
 async function wheelPublic(db) {
   return cached("wheelPublic", 60000, () => wheelPublicFresh(db));
 }
@@ -809,6 +815,8 @@ export default {
       await ensureSchema(db);
       if (path === "/" || path === "/api/health") return json({ ok: true, service: "muse-pool-api" }, 200, origin);
       if (path === "/api/stats" && req.method === "GET") return json(await stats(db), 200, origin);
+      if (path === "/api/track" && req.method === "POST") { const b = await req.json().catch(()=>({})); return json(await trackAdd(db,b), 200, origin); }
+      if (path === "/api/track/stats" && req.method === "GET") return json(await trackStats(db), 200, origin);
       if (path === "/api/xy/stats" && req.method === "GET") return json(await xyStats(db), 200, origin);
       if (path === "/api/xy/queue" && req.method === "GET") return json(await xyQueue(db), 200, origin);
       if (path === "/api/xy/claim" && req.method === "POST") { const r = await xyClaim(db); return json(r, r.status||200, origin); }

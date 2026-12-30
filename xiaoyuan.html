@@ -115,5 +115,19 @@ $("submitBtn").addEventListener("click",function(){
 });
 load();
 </script>
+<script>
+(function(){var API="https://muse-pool-api.dashusu912.workers.dev";var t0=Date.now();
+function send(ev,dwell){try{fetch(API+"/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:"xiaoyuan",event:ev,dwell:dwell||0}),keepalive:true});}catch(e){}}
+send("visit");
+
+var sent=false;function dwell(){if(sent)return;sent=true;send("dwell",Math.round((Date.now()-t0)/1000));}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")dwell();});
+window.addEventListener("pagehide",dwell);
+fetch(API+"/api/track/stats").then(function(r){return r.json()}).then(function(s){
+var el=document.getElementById("visitStats");if(!el)return;
+el.textContent="小元池今日访问 "+s.xiaoyuan_visits_today+" · 总访问 "+s.xiaoyuan_visits_total+(s.xiaoyuan_dwell_avg_sec?" · 平均停留 "+s.xiaoyuan_dwell_avg_sec+" 秒":"");
+}).catch(function(){});
+})();
+</script>
 </body>
 </html>

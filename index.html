@@ -153,6 +153,7 @@
   </div>
 
   <p class="empty" id="statsExtra" style="margin:-6px 0 14px"></p>
+  <p class="empty" id="visitStats" style="margin:-10px 0 14px"></p>
 
   <div class="card" id="ownerCard" style="display:none">
     <h2>池主推荐码</h2>
@@ -956,6 +957,20 @@
       }
     } catch (e) {}
   }
+})();
+</script>
+<script>
+(function(){var API="https://muse-pool-api.dashusu912.workers.dev";var t0=Date.now();
+function send(ev,dwell){try{fetch(API+"/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:"muse",event:ev,dwell:dwell||0}),keepalive:true});}catch(e){}}
+send("visit");
+var xy=document.querySelector('a[href="xiaoyuan.html"]');if(xy)xy.addEventListener("click",function(){send("xy_click");});
+var sent=false;function dwell(){if(sent)return;sent=true;send("dwell",Math.round((Date.now()-t0)/1000));}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")dwell();});
+window.addEventListener("pagehide",dwell);
+fetch(API+"/api/track/stats").then(function(r){return r.json()}).then(function(s){
+var el=document.getElementById("visitStats");if(!el)return;
+el.textContent="今日访问 "+s.muse_visits_today+" · 总访问 "+s.muse_visits_total+" · 点进小元池 "+s.xy_clicks_today+" 次（今日）"+(s.muse_dwell_avg_sec?" · 平均停留 "+s.muse_dwell_avg_sec+" 秒":"");
+}).catch(function(){});
 })();
 </script>
 </body>
