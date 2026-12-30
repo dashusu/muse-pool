@@ -289,6 +289,7 @@
     <div class="submit-row">
       <button type="button" class="btn btn-ghost" id="adminSeedBtn">批量放码</button>
       <button type="button" class="btn btn-ghost" id="adminListBtn">查看码列表</button>
+      <button type="button" class="btn btn-ghost" id="adminMigrateBtn">复制数据到Turso</button>
     </div>
     <h3 style="margin:22px 0 6px">转盘保证码配置</h3>
     <p class="hint">保证码只存后端数据库，不写进页面代码。填池主自己的邀请码和剩余可兑次数；每日名额默认 20，中奖概率按百分比公示。</p>
@@ -842,6 +843,17 @@
         $("adminCodes").value = "";
         refreshStats();
       }).catch(function (e) { setMsg($("adminMsg"), e.message, true); });
+    });
+    $("adminMigrateBtn").addEventListener("click", function () {
+      if (!confirm("把旧库数据复制到 Turso？可重复跑，不删旧数据。")) return;
+      setMsg($("adminMsg"), "复制中，别关页面…");
+      api("/api/admin/migrate-turso", {}, token()).then(function (out) {
+        var parts = [];
+        Object.keys(out.report || {}).forEach(function (t) {
+          parts.push(t + " " + out.report[t].source + "→" + out.report[t].turso);
+        });
+        setMsg($("adminMsg"), "复制完成：" + parts.join("；"));
+      }).catch(function (e) { setMsg($("adminMsg"), "复制失败：" + e.message, true); });
     });
     $("adminListBtn").addEventListener("click", function () {
       api("/api/admin/codes", null, token()).then(function (out) {

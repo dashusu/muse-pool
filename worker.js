@@ -1,4 +1,4 @@
-// Muse 邀请码共享池 API — Cloudflare Worker + D1
+// Muse 邀请码共享池 API — Cloudflare Worker + D1/Turso（DB_BACKEND 开关，默认 D1）
 // 部署见 README.md。绑定：D1 数据库绑定名 DB；环境变量/密钥 ADMIN_TOKEN（池主口令）。
 // 接口：
 //   GET  /api/stats            码池统计 + 最近兑换成功（打码）
@@ -83,6 +83,82 @@ async function cached(key, ttlMs, fn) {
   return value;
 }
 function bustCache() { /* 不再清缓存，见上 */ }
+
+
+// ---- Turso/libSQL 适配层（2026-12-29 迁移准备，未部署）----
+// 把 Turso HTTP API（POST /v2/pipeline）包装成 D1 的 prepare/bind/first/all/run 接口，
+// 业务代码一行不用改。开关：env.DB_BACKEND === "turso" 时走 Turso，否则走原 D1（回滚）。
+// 密钥只从环境变量读：TURSO_DATABASE_URL（libsql:// 或 https:// 均可）、TURSO_AUTH_TOKEN。
+function tursoValue(v) {
+  if (v === null || v === undefined) return { type: "null" };
+  if (typeof v === "boolean") return { type: "integer", value: v ? "1" : "0" };
+  if (typeof v === "number") {
+    return Number.isInteger(v)
+      ? { type: "integer", value: String(v) }
+      : { type: "float", value: v };
+  }
+  return { type: "text", value: String(v) };
+}
+function fromTursoValue(v) {
+  if (!v || v.type === "null") return null;
+  if (v.type === "integer") return Number(v.value);
+  if (v.type === "float") return Number(v.value);
+  return v.value;
+}
+function makeTursoDb(env) {
+  const base = String(env.TURSO_DATABASE_URL || "")
+    .replace(/^libsql:\/\//, "https://").replace(/\/$/, "");
+  const token = env.TURSO_AUTH_TOKEN || "";
+  async function execute(sql, args) {
+    const stmt = { sql };
+    if (args && args.length) stmt.args = args.map(tursoValue);
+    const res = await fetch(base + "/v2/pipeline", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ requests: [
+        { type: "execute", stmt },
+        { type: "close" },
+      ] }),
+    });
+    if (!res.ok) throw new Error("turso http " + res.status);
+    const data = await res.json();
+    const first = (data.results || [])[0];
+    if (!first || first.type === "error") {
+      throw new Error("turso: " + ((first && first.error && first.error.message) || "unknown"));
+    }
+    const result = first.response.result;
+    const cols = (result.cols || []).map((c) => c.name);
+    const rows = (result.rows || []).map((r) => {
+      const obj = {};
+      cols.forEach((name, i) => { obj[name] = fromTursoValue(r[i]); });
+      return obj;
+    });
+    return { rows, changes: result.affected_row_count || 0,
+             lastRowId: result.last_insert_rowid ? Number(result.last_insert_rowid) : null };
+  }
+  return {
+    prepare(sql) {
+      let args = [];
+      const stmt = {
+        bind(...a) { args = a; return stmt; },
+        async first() { const r = await execute(sql, args); return r.rows[0] || null; },
+        async all() { const r = await execute(sql, args); return { results: r.rows }; },
+        async run() {
+          const r = await execute(sql, args);
+          return { meta: { changes: r.changes, last_row_id: r.lastRowId } };
+        },
+      };
+      return stmt;
+    },
+  };
+}
+function pickDb(env) {
+  if (env.DB_BACKEND === "turso") {
+    if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) return null;
+    return makeTursoDb(env);
+  }
+  return env.DB || null;
+}
 
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -593,6 +669,47 @@ async function wheelLedger(db) {
   };
 }
 
+// ---- 服务器内复制 D1 -> Turso（2026-12-30 William 确认）----
+// 池主口令触发，幂等可重复跑（INSERT OR REPLACE）；切换 DB_BACKEND 前跑最后一次。
+// 只读 env.DB 写 Turso，不删源数据。rate_limits 不复制（临时限流记录）。
+const MIGRATE_TABLES = {
+  codes: ["id","code","success_count","fail_count","claim_count","created_at","last_claimed_at","disabled","priority_until","nickname"],
+  claims: ["token_hash","code_id","created_at","feedback","device_hash","ip_hash","feedback_at"],
+  events: ["id","type","code_id","created_at"],
+  priority_grants: ["token_hash","created_at","expires_at","used"],
+  settings: ["key","value"],
+  wheel_spins: ["id","device_hash","ip_hash","day","kind","won","prize_token_hash","created_at","expires_at","claimed_at","source_claim_hash","redeem_result"],
+};
+const MIGRATE_DDL = [
+  "CREATE TABLE IF NOT EXISTS codes (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, success_count INTEGER NOT NULL DEFAULT 0, fail_count INTEGER NOT NULL DEFAULT 0, claim_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_claimed_at INTEGER, disabled INTEGER NOT NULL DEFAULT 0, priority_until INTEGER, nickname TEXT)",
+  "CREATE TABLE IF NOT EXISTS claims (token_hash TEXT PRIMARY KEY, code_id INTEGER NOT NULL, created_at INTEGER NOT NULL, feedback TEXT, device_hash TEXT, ip_hash TEXT, feedback_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, code_id INTEGER NOT NULL, created_at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, window_start INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS priority_grants (token_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS wheel_spins (id INTEGER PRIMARY KEY AUTOINCREMENT, device_hash TEXT, ip_hash TEXT, day TEXT NOT NULL, kind TEXT NOT NULL, won INTEGER NOT NULL DEFAULT 0, prize_token_hash TEXT, created_at INTEGER NOT NULL, expires_at INTEGER, claimed_at INTEGER, source_claim_hash TEXT, redeem_result TEXT)",
+];
+async function migrateToTurso(env) {
+  if (!env.DB) throw new Error("D1 未绑定");
+  if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) throw new Error("Turso 变量未配置");
+  const src = env.DB, dst = makeTursoDb(env);
+  for (const ddl of MIGRATE_DDL) await dst.prepare(ddl).run();
+  const report = {};
+  for (const [table, cols] of Object.entries(MIGRATE_TABLES)) {
+    const rows = (await src.prepare("SELECT " + cols.join(",") + " FROM " + table).all()).results || [];
+    for (let i = 0; i < rows.length; i += 50) {
+      const chunk = rows.slice(i, i + 50);
+      const ph = chunk.map(() => "(" + cols.map(() => "?").join(",") + ")").join(",");
+      const args = [];
+      for (const r of chunk) for (const c of cols) args.push(r[c] === undefined ? null : r[c]);
+      await dst.prepare("INSERT OR REPLACE INTO " + table + " (" + cols.join(",") + ") VALUES " + ph).bind(...args).run();
+    }
+    const n = await dst.prepare("SELECT COUNT(*) AS n FROM " + table).first();
+    report[table] = { source: rows.length, turso: n ? n.n : null };
+  }
+  return report;
+}
+
 function isAdmin(req, env) {
   const given = req.headers.get("x-admin-token") || "";
   return !!env.ADMIN_TOKEN && given.length === env.ADMIN_TOKEN.length && given === env.ADMIN_TOKEN;
@@ -604,8 +721,8 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname;
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
-    if (!env.DB) return json({ error: "后端数据库未绑定" }, 500, origin);
-    const db = env.DB;
+    const db = pickDb(env);
+    if (!db) return json({ error: "后端数据库未绑定" }, 500, origin);
     try {
       await ensureSchema(db);
       if (path === "/" || path === "/api/health") return json({ ok: true, service: "muse-pool-api" }, 200, origin);
@@ -668,6 +785,10 @@ export default {
 
       if (path.startsWith("/api/admin/")) {
         if (!isAdmin(req, env)) return json({ error: "池主口令不对" }, 401, origin);
+        if (path === "/api/admin/migrate-turso" && req.method === "POST") {
+          const report = await migrateToTurso(env);
+          return json({ ok: true, report }, 200, origin);
+        }
         if (path === "/api/admin/seed" && req.method === "POST") {
           const body = await req.json().catch(() => ({}));
           const codes = Array.isArray(body.codes) ? body.codes : [];
