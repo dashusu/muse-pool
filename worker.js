@@ -152,6 +152,28 @@ function makeTursoDb(env) {
     },
   };
 }
+async function tursoBatch(env, stmts) {
+  const base = String(env.TURSO_DATABASE_URL || "").replace(/^libsql:\/\//, "https://").replace(/\/$/, "");
+  for (let i = 0; i < stmts.length; i += 20) {
+    const chunk = stmts.slice(i, i + 20);
+    const requests = chunk.map((st) => {
+      const stmt = { sql: st.sql };
+      if (st.args && st.args.length) stmt.args = st.args.map(tursoValue);
+      return { type: "execute", stmt };
+    });
+    requests.push({ type: "close" });
+    const res = await fetch(base + "/v2/pipeline", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + (env.TURSO_AUTH_TOKEN || ""), "Content-Type": "application/json" },
+      body: JSON.stringify({ requests }),
+    });
+    if (!res.ok) throw new Error("turso http " + res.status);
+    const data = await res.json();
+    for (const r of data.results || []) {
+      if (r && r.type === "error") throw new Error("turso: " + ((r.error && r.error.message) || "unknown"));
+    }
+  }
+}
 function pickDb(env) {
   if (env.DB_BACKEND === "turso") {
     if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) return null;
@@ -693,19 +715,25 @@ async function migrateToTurso(env) {
   if (!env.DB) throw new Error("D1 未绑定");
   if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) throw new Error("Turso 变量未配置");
   const src = env.DB, dst = makeTursoDb(env);
-  for (const ddl of MIGRATE_DDL) await dst.prepare(ddl).run();
-  const report = {};
+  // 免费版 Worker 单次子请求上限 50：全部语句打包进 pipeline，一批 20 条算 1 个子请求
+  const stmts = MIGRATE_DDL.map((sql) => ({ sql }));
+  const counts = {};
   for (const [table, cols] of Object.entries(MIGRATE_TABLES)) {
     const rows = (await src.prepare("SELECT " + cols.join(",") + " FROM " + table).all()).results || [];
-    for (let i = 0; i < rows.length; i += 50) {
-      const chunk = rows.slice(i, i + 50);
+    counts[table] = rows.length;
+    for (let i = 0; i < rows.length; i += 100) {
+      const chunk = rows.slice(i, i + 100);
       const ph = chunk.map(() => "(" + cols.map(() => "?").join(",") + ")").join(",");
       const args = [];
       for (const r of chunk) for (const c of cols) args.push(r[c] === undefined ? null : r[c]);
-      await dst.prepare("INSERT OR REPLACE INTO " + table + " (" + cols.join(",") + ") VALUES " + ph).bind(...args).run();
+      stmts.push({ sql: "INSERT OR REPLACE INTO " + table + " (" + cols.join(",") + ") VALUES " + ph, args });
     }
+  }
+  await tursoBatch(env, stmts);
+  const report = {};
+  for (const table of Object.keys(MIGRATE_TABLES)) {
     const n = await dst.prepare("SELECT COUNT(*) AS n FROM " + table).first();
-    report[table] = { source: rows.length, turso: n ? n.n : null };
+    report[table] = { source: counts[table], turso: n ? n.n : null };
   }
   return report;
 }
