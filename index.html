@@ -208,6 +208,14 @@
     .xy-strip span{display:none}
     h1{font-size:30px}
   }
+
+  /* 池主推荐码移右侧栏顶部（桌面吸顶第一屏）；手机由 JS 移到领码卡上方 */
+  #ownerCard{border:1.5px solid var(--accent)}
+  .side-nav #ownerCard{flex:1 1 100%;margin:0}
+  .side-nav #ownerCard .code-box{margin-top:8px;padding:10px}
+  .side-nav #ownerCard .code{font-size:28px;word-break:break-all}
+  .side-nav #ownerCard .btn{width:100%}
+  #ownerMobileSlot #ownerCard{margin:10px 0}
 </style>
 </head>
 <body>
@@ -234,15 +242,7 @@
 
   <p class="empty" id="statsExtra" style="margin:-6px 0 14px"></p>
   
-  <div class="card" id="ownerCard" style="display:none">
-    <h2>池主推荐码</h2>
-    <p class="hint">这是池主自己的邀请码，保证能兑，还剩 <b id="ownerUses">—</b> 次。注册后 48 小时内填，双方各得 10 亿词元。</p>
-    <div class="code-box" style="display:block">
-      <p class="code" id="ownerCodeText"></p>
-      <button type="button" class="btn btn-primary btn-small" id="copyOwnerBtn">复制池主码</button>
-    </div>
-  </div>
-
+  <div id="ownerMobileSlot"></div>
   <div class="card">
     <h2>领一个码</h2>
     <p class="hint">点下面按钮，系统从池子里给你挑一个。领码免费直达、不锁次数；领到尽快用，回来反馈结果可解锁转盘加抽 1 次。</p>
@@ -416,7 +416,16 @@
   </div>
 
   </div>
-  <aside class="side-nav" aria-label="更多内容">
+  <aside class="side-nav" id="sideNav" aria-label="更多内容">
+  <div class="card" id="ownerCard" style="display:none">
+    <h2>池主推荐码</h2>
+    <p class="hint">这是池主自己的邀请码，保证能兑，还剩 <b id="ownerUses">—</b> 次。注册后 48 小时内填，双方各得 10 亿词元。</p>
+    <div class="code-box" style="display:block">
+      <p class="code" id="ownerCodeText"></p>
+      <button type="button" class="btn btn-primary btn-small" id="copyOwnerBtn">复制池主码</button>
+    </div>
+  </div>
+
     <a class="side-card" href="guide.html"><b>新手教程</b><span>注册 · 兑码 · 避坑</span></a>
     <a class="side-card" href="play.html"><b>玩法攻略</b><span>指令模板 · 定时任务</span></a>
     <a class="side-card" href="https://x.com/i/chat/group_join/g2138101071566577982/H16GlzC40o" target="_blank" rel="noopener"><b>玩家交流群</b><span>点这里进 X 玩家交流群</span></a>
@@ -899,6 +908,20 @@
   $("copyCodeBtn").addEventListener("click", function () {
     if (currentClaim) copyText(currentClaim.code, "邀请码已复制");
   });
+  // 池主推荐码位置：桌面右侧栏顶部，手机移到领码卡上方（同一节点，复制/次数逻辑不变）
+  (function () {
+    var card = $("ownerCard"), slot = $("ownerMobileSlot"), side = $("sideNav");
+    if (!card || !slot || !side) return;
+    var mq = window.matchMedia("(min-width:1024px)");
+    function place() {
+      if (mq.matches) { if (card.parentNode !== side) side.insertBefore(card, side.firstChild); }
+      else if (card.parentNode !== slot) slot.appendChild(card);
+    }
+    place();
+    if (mq.addEventListener) mq.addEventListener("change", place);
+    else if (mq.addListener) mq.addListener(place);
+  })();
+
   $("copyOwnerBtn").addEventListener("click", function () {
     var c = $("ownerCodeText").textContent;
     if (c) copyText(c, "池主码已复制");
