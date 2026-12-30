@@ -27,6 +27,8 @@
 
 const ALLOWED_ORIGINS = [
   "https://dashusu.github.io",
+  "https://dashusu.dpdns.org",
+  "https://www.dashusu.dpdns.org",
 ];
 
 function corsHeaders(origin) {
