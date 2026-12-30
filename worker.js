@@ -573,11 +573,15 @@ async function wheelWinsToday(db, day) {
 async function xyEnsure(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS xy_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE NOT NULL, claim_count INTEGER DEFAULT 0, success_count INTEGER DEFAULT 0, fail_count INTEGER DEFAULT 0, disabled INTEGER DEFAULT 0, created_at INTEGER)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS xy_claims (id INTEGER PRIMARY KEY AUTOINCREMENT, code_id INTEGER, token TEXT UNIQUE, result TEXT, created_at INTEGER)").run();
+  // 小元真码是 5 位（2026-12-30 William 实测），不是 5 位的一律停发
+  await db.prepare("UPDATE xy_codes SET disabled=1 WHERE LENGTH(code)<>5").run();
 }
 function xyExtract(text) {
   const t = String(text || "").trim();
-  const m = t.match(/[A-Za-z0-9][A-Za-z0-9_-]{3,31}/g) || [];
-  return m.sort((a,b)=>b.length-a.length)[0] || null;
+  const m = t.match(/[A-Za-z0-9]{5}/g) || [];
+  // 只认刚好 5 位的码；整段是 6 位以上连写的不要截断冒充
+  const exact = m.filter(x => !new RegExp("[A-Za-z0-9]" + x + "|" + x + "[A-Za-z0-9]").test(t));
+  return exact[0] || null;
 }
 async function xyStats(db) {
   await xyEnsure(db);
