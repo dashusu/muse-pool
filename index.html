@@ -8,7 +8,7 @@
 <meta property="og:title" content="Muse 邀请码共享池" />
 <meta property="og:description" content="免费领 Muse 邀请码，有闲置码也欢迎放进来。" />
 <meta property="og:type" content="website" />
-<meta property="og:url" content="https://dashusu.github.io/muse-pool/" />
+<meta property="og:url" content="https://dashusu.dpdns.org/" />
 <link rel="icon" href="data:," />
 <title>Muse 邀请码共享池</title>
 <style>
@@ -159,6 +159,55 @@
     .side-card span{font-size:13px}
     .side-ad{flex:none;padding:14px 10px;line-height:1.7}
   }
+
+  /* 紧凑改版 2026-12-30：借鉴同行首屏大数字/入口卡/折叠FAQ，左右对齐两屏看完 */
+  main{max-width:760px;padding:14px 16px 36px}
+  .topbar{padding-bottom:10px;border-bottom:1px solid var(--border)}
+  h1{font-size:clamp(28px,6vw,38px);margin:16px 0 6px}
+  .lede{font-size:15px;margin:0 0 12px;line-height:1.55}
+  .stats{gap:8px;margin:0 0 8px}
+  .stat{padding:10px 6px;border-radius:14px}
+  .stat b{font-size:28px;color:var(--accent)}
+  .card{padding:16px;margin:10px 0;border-radius:16px}
+  .card h2{font-size:18px}
+  .card p.hint{font-size:13px;margin-bottom:10px;line-height:1.55}
+  .btn-primary{min-height:50px;font-size:17px}
+  .xy-strip{display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(135deg,#ff7a18,#ff3d68);color:#fff;text-decoration:none;border-radius:14px;padding:11px 16px;margin:10px 0;font-weight:800}
+  .xy-strip span{font-size:13px;font-weight:600;opacity:.95;text-align:right}
+  .grid2{display:grid;gap:10px;margin:10px 0}
+  .grid2>.card,.grid2>section.block{margin:0;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px}
+  section.block{margin-top:14px}
+  section.block h2{font-size:18px;margin:0 0 8px}
+  .wheel{width:148px;height:148px;border-width:6px}
+  .wheel-wrap{gap:8px}
+  textarea{min-height:56px}
+  .leader,.queue,.recent{gap:6px;max-height:264px;overflow:auto;padding-right:2px}
+  .leader li,.queue li,.recent li{padding:7px 12px;font-size:13px;border-radius:10px}
+  .steps{grid-template-columns:repeat(3,1fr);gap:10px}
+  .steps li{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;flex-direction:column;gap:6px}
+  .faq-grid{display:grid;gap:8px}
+  details{margin:0;padding:2px 14px 8px;border-radius:14px}
+  summary{padding:9px 0 4px;min-height:38px;font-size:15px}
+  .ad-slot{margin-top:14px;padding:10px}
+  footer{margin-top:22px}
+  .side-nav{margin:10px 0}
+  .side-card{min-height:58px;display:flex;flex-direction:column;justify-content:center}
+  @media (min-width:1024px){
+    main{max-width:1120px;padding:16px 18px 36px}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:16px;align-items:start}
+    .side-nav{position:sticky;top:14px;flex-direction:column;flex-wrap:nowrap;margin:16px 0 0;width:auto}
+    .side-card{flex:none;text-align:left;padding:12px 16px;min-height:64px}
+    .side-card b{font-size:17px}.side-card span{font-size:13px}
+    .side-ad{flex:none;padding:12px 10px;line-height:1.6;min-height:64px;display:flex;flex-direction:column;justify-content:center}
+    .grid2{grid-template-columns:1fr 1fr;align-items:stretch}
+    .faq-grid{grid-template-columns:1fr 1fr;align-items:start}
+  }
+  @media (max-width:640px){
+    .steps{grid-template-columns:1fr}
+    .side-card{flex:1 1 42%}
+    .xy-strip span{display:none}
+    h1{font-size:30px}
+  }
 </style>
 </head>
 <body>
@@ -169,22 +218,13 @@
   </div>
 
   <div class="banner" id="banner"></div>
+  <div class="layout"><div class="maincol">
 
   <h1>没邀请码？<br />从池子里领一个</h1>
   <p class="lede">Muse 现在是邀请制。这里的码都是大家免费放进来的：领一个去开通，用完回来报一声结果；你手里有闲置码，也放进来帮下一个人。不用登录，不收钱。</p>
-  <aside class="side-nav" aria-label="更多内容">
-    <a class="side-card" href="guide.html"><b>新手教程</b><span>注册 · 兑码 · 避坑</span></a>
-    <a class="side-card" href="play.html"><b>玩法攻略</b><span>指令模板 · 定时任务</span></a>
-    <a class="side-card" href="group.html"><b>玩家交流群</b><span>领码放码 · 交流</span></a>
-    <a class="side-card" href="xiaoyuan.html"><b>小元邀请码池</b><span>腾讯小元 · 免费领</span></a>
-    <div class="side-ad">广告位招租<br /><a href="https://x.com/dashusu618" target="_blank" rel="noopener">联系池主 @dashusu618</a></div>
-  </aside>
 
 
-  <a href="xiaoyuan.html" style="display:block;background:linear-gradient(135deg,#ff7a18,#ff3d68);color:#fff;text-decoration:none;border-radius:14px;padding:16px 18px;margin:14px 0 18px;box-shadow:0 6px 18px rgba(255,61,104,.35)">
-    <span style="display:block;font-size:20px;font-weight:800;line-height:1.3">腾讯小元邀请码池 →</span>
-    <span style="display:block;font-size:14px;margin-top:4px;opacity:.95">小元邀请码免费领、免费放，别花几百块买码</span>
-  </a>
+  <a class="xy-strip" href="xiaoyuan.html">腾讯小元邀请码池 →<span>免费领 · 免费放，别花几百块买码</span></a>
 
   <div class="stats" aria-label="码池统计">
     <div class="stat"><b id="statAvailable">—</b><span>个码可领</span></div>
@@ -223,6 +263,7 @@
     <p class="msg" id="claimMsg" role="status"></p>
   </div>
 
+  <div class="grid2">
   <div class="card">
     <h2>每日转盘 · 抽保证码</h2>
     <p class="hint" id="wheelRules">免费抽，不卖次数。每天 1 次基础抽，当天领码回反馈（成功/失效）再加 1 次。奖品是池主保证能兑的 10 亿词元邀请码，中奖限时 2 小时领取，过期名额回池。</p>
@@ -261,6 +302,8 @@
     <p class="hint" id="priorityHint" style="display:none;margin-top:10px"></p>
   </div>
 
+  </div>
+  <div class="grid2">
   <section class="block">
     <h2>贡献排行榜</h2>
     <p class="hint" style="color:var(--dim);font-size:14px;margin:0 0 12px">放码填昵称即可上榜。分数 = 成功反馈×3 + 有效放码数，失效下架的码不计分。只显示昵称和贡献数，不露完整码和账号。</p>
@@ -282,6 +325,7 @@
     <p class="empty" id="queueEmpty">池子暂时是空的。</p>
   </section>
 
+  </div>
   <section class="block">
     <h2>怎么用</h2>
     <ol class="steps">
@@ -291,6 +335,7 @@
     </ol>
   </section>
 
+  <div class="grid2">
   <section class="block">
     <h2>最近兑换成功</h2>
     <ul class="recent" id="recentList"></ul>
@@ -304,11 +349,13 @@
   </section>
 
 
+  </div>
   <div class="ad-slot">广告位招租，联系池主 <a href="https://x.com/dashusu618" target="_blank" rel="noopener">@dashusu618</a></div>
 
 
   <section class="block">
     <h2>常见问题</h2>
+    <div class="faq-grid">
     <details>
       <summary>转盘怎么抽？保证码是什么？</summary>
       <p>免费抽，不卖次数。每天 1 次基础抽，当天领码回反馈（成功或失效）再加 1 次，每码只触发一次。奖品是池主保证能兑的 10 亿词元邀请码，每日名额和中奖概率写在转盘卡片上，名额抽完提示明天再来。中奖限时 2 小时领取，过期名额回池。基础领码不锁，反馈解锁的是加抽和我的排名展示。</p>
@@ -337,6 +384,7 @@
       <summary>我放的码会被谁看到？</summary>
       <p>页面上只显示打码后的样子，完整码只发给点领取的那个人。</p>
     </details>
+    </div>
   </section>
 
   <div class="card admin" id="adminCard">
@@ -367,6 +415,15 @@
     <div id="adminTable"></div>
   </div>
 
+  </div>
+  <aside class="side-nav" aria-label="更多内容">
+    <a class="side-card" href="guide.html"><b>新手教程</b><span>注册 · 兑码 · 避坑</span></a>
+    <a class="side-card" href="play.html"><b>玩法攻略</b><span>指令模板 · 定时任务</span></a>
+    <a class="side-card" href="group.html"><b>玩家交流群</b><span>领码放码 · 交流</span></a>
+    <a class="side-card" href="xiaoyuan.html"><b>小元邀请码池</b><span>腾讯小元 · 免费领</span></a>
+    <div class="side-ad">广告位招租<br /><a href="https://x.com/dashusu618" target="_blank" rel="noopener">联系池主 @dashusu618</a></div>
+  </aside>
+  </div>
   <footer>
     池主 <a href="https://x.com/dashusu618" target="_blank" rel="noopener">@dashusu618</a> · 码免费分享，先到先得<br />
     找腾讯小元邀请码？去 <a href="xiaoyuan.html">小元邀请码池</a><br />
@@ -385,7 +442,7 @@
   var params = new URLSearchParams(location.search);
   var DEMO = params.get("demo") === "1";
   var ADMIN = params.get("admin") === "1";
-  var PAGE_URL = "https://dashusu.github.io/muse-pool/";
+  var PAGE_URL = "https://dashusu.dpdns.org/";
 
   var $ = function (id) { return document.getElementById(id); };
   var banner = $("banner"), toast = $("toast"), toastTimer = null;
