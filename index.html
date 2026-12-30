@@ -363,11 +363,9 @@
     <ul class="recent" id="activityList"></ul>
     <p class="empty" id="activityEmpty">还没有动态。</p>
   </section>
-
-
   </div>
-  <div class="ad-slot">广告位招租，联系池主 <a href="https://x.com/dashusu618" target="_blank" rel="noopener">@dashusu618</a></div>
 
+  <div class="ad-slot">广告位招租，联系池主 <a href="https://x.com/dashusu618" target="_blank" rel="noopener">@dashusu618</a></div>
 
   <section class="block">
     <h2>常见问题</h2>
@@ -740,11 +738,7 @@
     if (st.today_submitted) extra.push("近24小时新放 " + st.today_submitted + " 个");
     if (st.today_success) extra.push("近24小时成功 " + st.today_success + " 次");
     $("statsExtra").textContent = extra.join(" · ");
-    if (st.wheel && st.wheel.owner_code) {
-      $("ownerCard").style.display = "block";
-      $("ownerCodeText").textContent = st.wheel.owner_code;
-      $("ownerUses").textContent = st.wheel.owner_uses;
-    } else { $("ownerCard").style.display = "none"; }
+    $("ownerCard").style.display = "none";
     var act = $("activityList"); act.innerHTML = "";
     var typeName = { success: "兑换成功", fail: "反馈失效", submit: "新码入池" };
     (st.activity || []).forEach(function (r) {

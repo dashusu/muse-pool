@@ -642,7 +642,6 @@ async function wheelPublicFresh(db) {
     wins_today: wins,
     remaining_today: remaining,
     guaranteed_available: !!(cfg.guaranteed_code && cfg.guaranteed_uses > 0),
-    owner_code: cfg.guaranteed_uses > 0 ? cfg.guaranteed_code : null,
     owner_uses: cfg.guaranteed_uses,
     open: !!(cfg.guaranteed_code && remaining > 0 && cfg.win_rate_percent > 0),
     prize: "保证能兑的 10 亿词元邀请码（池主码）",
