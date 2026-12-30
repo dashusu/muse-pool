@@ -149,6 +149,15 @@
 
   <p class="empty" id="statsExtra" style="margin:-6px 0 14px"></p>
 
+  <div class="card" id="ownerCard" style="display:none">
+    <h2>池主推荐码</h2>
+    <p class="hint">这是池主自己的邀请码，保证能兑，还剩 <b id="ownerUses">—</b> 次。注册后 48 小时内填，双方各得 10 亿词元。</p>
+    <div class="code-box" style="display:block">
+      <p class="code" id="ownerCodeText"></p>
+      <button type="button" class="btn btn-primary btn-small" id="copyOwnerBtn">复制池主码</button>
+    </div>
+  </div>
+
   <div class="card">
     <h2>领一个码</h2>
     <p class="hint">点下面按钮，系统从池子里给你挑一个。领码免费直达、不锁次数；领到尽快用，回来反馈结果可解锁转盘加抽 1 次。</p>
@@ -598,6 +607,11 @@
     if (st.today_submitted) extra.push("近24小时新放 " + st.today_submitted + " 个");
     if (st.today_success) extra.push("近24小时成功 " + st.today_success + " 次");
     $("statsExtra").textContent = extra.join(" · ");
+    if (st.wheel && st.wheel.owner_code) {
+      $("ownerCard").style.display = "block";
+      $("ownerCodeText").textContent = st.wheel.owner_code;
+      $("ownerUses").textContent = st.wheel.owner_uses;
+    } else { $("ownerCard").style.display = "none"; }
     var act = $("activityList"); act.innerHTML = "";
     var typeName = { success: "兑换成功", fail: "反馈失效", submit: "新码入池" };
     (st.activity || []).forEach(function (r) {
@@ -776,6 +790,10 @@
 
   $("copyCodeBtn").addEventListener("click", function () {
     if (currentClaim) copyText(currentClaim.code, "邀请码已复制");
+  });
+  $("copyOwnerBtn").addEventListener("click", function () {
+    var c = $("ownerCodeText").textContent;
+    if (c) copyText(c, "池主码已复制");
   });
 
   Array.prototype.forEach.call(document.querySelectorAll("#feedbackBox [data-result]"), function (btn) {
