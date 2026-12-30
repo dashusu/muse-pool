@@ -63,6 +63,21 @@
   .feedback p{margin:0 0 10px;font-size:14px;color:var(--dim);text-align:center}
   .feedback .row{display:flex;gap:8px;flex-wrap:wrap}
   .feedback .row .btn{flex:1}
+  /* 领码卡紧凑版：领码+反馈同一块，不占大位置 */
+  .claim-card{padding:12px 14px;margin:10px 0}
+  .claim-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .claim-card h2{font-size:17px;margin:0}
+  .claim-head span{font-size:12px;color:var(--dim)}
+  .claim-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+  .claim-row #claimBtn{flex:1 1 150px;width:auto;min-height:44px;font-size:16px;padding:8px 18px}
+  .claim-card .feedback{flex:2 1 300px;margin-top:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .claim-card .feedback p{margin:0;font-size:13px;text-align:left;white-space:nowrap}
+  .claim-card .feedback .row{flex:1;flex-wrap:nowrap;flex-direction:row;gap:6px}
+  .claim-card .feedback .row .btn{padding:6px 10px;min-height:40px;font-size:13px;white-space:nowrap}
+  .claim-card .feedback .row .btn:disabled{opacity:.4;cursor:not-allowed}
+  .claim-card .code-box{margin-top:10px;padding:10px}
+  .claim-card .code-box .code{font-size:26px;margin:2px 0 8px}
+  .claim-card .msg{margin-top:8px}
   textarea,input[type=text],input[type=password]{width:100%;border:1.5px solid var(--border);border-radius:14px;
     background:var(--bg);color:var(--text);padding:12px 14px}
   textarea{min-height:76px;resize:vertical}
@@ -243,22 +258,23 @@
   <p class="empty" id="statsExtra" style="margin:-6px 0 14px"></p>
   
   <div id="ownerMobileSlot"></div>
-  <div class="card">
-    <h2>领一个码</h2>
-    <p class="hint">点下面按钮，系统从池子里给你挑一个。领码免费直达、不锁次数；领到尽快用，回来反馈结果可解锁转盘加抽 1 次。</p>
-    <button type="button" class="btn btn-primary" id="claimBtn">领邀请码</button>
+  <div class="card claim-card">
+    <div class="claim-head"><h2>领一个码</h2><span>免费领、不锁次数 · 兑完回来反馈，解锁转盘加抽 1 次</span></div>
+    <div class="claim-row">
+      <button type="button" class="btn btn-primary" id="claimBtn">领邀请码</button>
+      <div class="feedback show" id="feedbackBox">
+        <p>兑完回来点：</p>
+        <div class="row">
+          <button type="button" class="btn btn-ghost" data-result="success" disabled>兑换成功</button>
+          <button type="button" class="btn btn-ghost" data-result="fail" disabled>码失效了</button>
+          <button type="button" class="btn btn-ghost" data-result="return" disabled>没用上，放回去</button>
+        </div>
+      </div>
+    </div>
     <div class="code-box" id="codeBox">
       <p class="label">你的邀请码</p>
       <p class="code" id="codeText"></p>
       <button type="button" class="btn btn-ghost btn-small" id="copyCodeBtn">复制邀请码</button>
-    </div>
-    <div class="feedback" id="feedbackBox">
-      <p>去 Muse 里填完后，回来点一下结果，帮后面的人排雷：</p>
-      <div class="row">
-        <button type="button" class="btn btn-ghost" data-result="success">兑换成功</button>
-        <button type="button" class="btn btn-ghost" data-result="fail">这个码失效了</button>
-        <button type="button" class="btn btn-ghost" data-result="return">没用上，放回去</button>
-      </div>
     </div>
     <p class="msg" id="claimMsg" role="status"></p>
   </div>
@@ -890,7 +906,9 @@
     $("codeText").textContent = claim.code;
     $("codeBox").classList.add("show");
     $("feedbackBox").classList.add("show");
+    Array.prototype.forEach.call(document.querySelectorAll("#feedbackBox [data-result]"), function (b) { b.disabled = false; });
   }
+  if (currentClaim && currentClaim.code) showClaim(currentClaim);
 
   $("claimBtn").addEventListener("click", function () {
     var btn = this;
@@ -938,7 +956,8 @@
           ph.style.display = "block";
           ph.textContent = "你已获得优先曝光券：现在把自己的邀请码放进池子，自动优先曝光 6 小时（24 小时内有效）。";
         }
-        $("feedbackBox").classList.remove("show");
+        Array.prototype.forEach.call(document.querySelectorAll("#feedbackBox [data-result]"), function (b) { b.disabled = true; });
+        $("codeBox").classList.remove("show");
         try { localStorage.removeItem("muse-pool-claim"); } catch (e) {}
         if (result === "success") setMsg($("claimMsg"), "恭喜开通！已解锁转盘加抽 1 次和我的排名。有闲置码记得放回来帮下一个人。");
         else if (result === "fail") setMsg($("claimMsg"), "已记录，这个码会少发给后面的人。已解锁转盘加抽 1 次，也可以再领一个；放自己的码有 6 小时优先曝光。");
