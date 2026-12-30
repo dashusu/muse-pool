@@ -566,6 +566,56 @@ async function wheelWinsToday(db, day) {
   ).bind(day, now).first();
   return row.n;
 }
+
+// ---- 小元邀请码池（2026-12-30 占位，独立表 xy_codes/xy_claims）----
+async function xyEnsure(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS xy_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE NOT NULL, claim_count INTEGER DEFAULT 0, success_count INTEGER DEFAULT 0, fail_count INTEGER DEFAULT 0, disabled INTEGER DEFAULT 0, created_at INTEGER)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS xy_claims (id INTEGER PRIMARY KEY AUTOINCREMENT, code_id INTEGER, token TEXT UNIQUE, result TEXT, created_at INTEGER)").run();
+}
+function xyExtract(text) {
+  const t = String(text || "").trim();
+  const m = t.match(/[A-Za-z0-9][A-Za-z0-9_-]{3,31}/g) || [];
+  return m.sort((a,b)=>b.length-a.length)[0] || null;
+}
+async function xyStats(db) {
+  await xyEnsure(db);
+  const r = await db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN disabled=0 AND fail_count<2 THEN 1 ELSE 0 END) AS available, SUM(claim_count) AS claims, SUM(success_count) AS success, SUM(fail_count) AS fail FROM xy_codes").first();
+  return { available: r.available||0, submitted_total: r.total||0, claim_total: r.claims||0, success_total: r.success||0, fail_total: r.fail||0 };
+}
+async function xyClaim(db) {
+  await xyEnsure(db);
+  const rows = (await db.prepare("SELECT * FROM xy_codes WHERE disabled=0 AND fail_count<2 ORDER BY claim_count ASC, created_at ASC LIMIT 20").all()).results || [];
+  if (!rows.length) return { error: "池子暂时没码，有码的朋友放一个进来帮下一个人", status: 404 };
+  const pick = rows[Math.floor(Math.random()*rows.length)];
+  const token = crypto.randomUUID();
+  await db.prepare("UPDATE xy_codes SET claim_count=claim_count+1 WHERE id=?").bind(pick.id).run();
+  await db.prepare("INSERT INTO xy_claims (code_id, token, created_at) VALUES (?,?,?)").bind(pick.id, token, Date.now()).run();
+  return { code: pick.code, claim_token: token };
+}
+async function xySubmit(db, text) {
+  await xyEnsure(db);
+  const code = xyExtract(text);
+  if (!code) return { error: "没识别到邀请码，检查一下再放", status: 400 };
+  const r = await db.prepare("INSERT OR IGNORE INTO xy_codes (code, created_at) VALUES (?,?)").bind(code, Date.now()).run();
+  return { ok: true, added: !!(r.meta && r.meta.changes), masked: mask(code) };
+}
+async function xyFeedback(db, token, result) {
+  await xyEnsure(db);
+  const c = await db.prepare("SELECT * FROM xy_claims WHERE token=?").bind(token||"").first();
+  if (!c) return { error: "反馈令牌无效", status: 400 };
+  if (c.result) return { ok: true, already: true };
+  await db.prepare("UPDATE xy_claims SET result=? WHERE id=?").bind(result, c.id).run();
+  if (result === "success") await db.prepare("UPDATE xy_codes SET success_count=success_count+1 WHERE id=?").bind(c.code_id).run();
+  if (result === "fail") await db.prepare("UPDATE xy_codes SET fail_count=fail_count+1 WHERE id=?").bind(c.code_id).run();
+  return { ok: true };
+}
+async function xyQueue(db) {
+  await xyEnsure(db);
+  const rows = (await db.prepare("SELECT code, claim_count, success_count, fail_count, created_at FROM xy_codes WHERE disabled=0 AND fail_count<2 ORDER BY claim_count ASC, created_at ASC LIMIT 66").all()).results || [];
+  const total = await db.prepare("SELECT COUNT(*) AS n FROM xy_codes WHERE disabled=0 AND fail_count<2").first();
+  return { total: total.n, queue: rows.map((r,i)=>({ position:i+1, masked: mask(r.code), claim_count:r.claim_count, success_count:r.success_count, fail_count:r.fail_count })) };
+}
+
 async function wheelPublic(db) {
   return cached("wheelPublic", 60000, () => wheelPublicFresh(db));
 }
@@ -757,6 +807,11 @@ export default {
       await ensureSchema(db);
       if (path === "/" || path === "/api/health") return json({ ok: true, service: "muse-pool-api" }, 200, origin);
       if (path === "/api/stats" && req.method === "GET") return json(await stats(db), 200, origin);
+      if (path === "/api/xy/stats" && req.method === "GET") return json(await xyStats(db), 200, origin);
+      if (path === "/api/xy/queue" && req.method === "GET") return json(await xyQueue(db), 200, origin);
+      if (path === "/api/xy/claim" && req.method === "POST") { const r = await xyClaim(db); return json(r, r.status||200, origin); }
+      if (path === "/api/xy/submit" && req.method === "POST") { const b = await req.json().catch(()=>({})); const r = await xySubmit(db, b.text); return json(r, r.status||200, origin); }
+      if (path === "/api/xy/feedback" && req.method === "POST") { const b = await req.json().catch(()=>({})); const r = await xyFeedback(db, b.claim_token, b.result); return json(r, r.status||200, origin); }
       if (path === "/api/queue" && req.method === "GET") return json(await queue(db), 200, origin);
       if (path === "/api/leaderboard" && req.method === "GET") return json(await leaderboard(db), 200, origin);
       if (path === "/api/wheel/status" && req.method === "GET") {

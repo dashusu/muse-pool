@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>腾讯小元邀请码共享池 · 免费领码放码</title>
+<meta name="description" content="腾讯小元（个人AI助手）邀请码共享池：免费领码、放码互助、兑换反馈。没码的来领，有闲置码的放进来帮下一个人。" />
+<style>
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f6f7f9;color:#1c1e21}
+  .wrap{max-width:640px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:30px;line-height:1.25;margin:8px 0}
+  .lede{color:#555;line-height:1.7}
+  .stats{display:flex;gap:12px;margin:20px 0}
+  .stat{flex:1;background:#fff;border-radius:14px;padding:16px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .stat b{display:block;font-size:26px}
+  .stat span{color:#777;font-size:13px}
+  .card{background:#fff;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .hint{color:#666;line-height:1.6;font-size:14px}
+  .btn{display:inline-block;border:0;border-radius:12px;padding:13px 22px;font-size:16px;cursor:pointer}
+  .btn-primary{background:#07c160;color:#fff}
+  .btn-ghost{background:#eef1f4;color:#1c1e21}
+  .code{font-size:26px;font-weight:700;letter-spacing:2px;word-break:break-all}
+  textarea{width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:12px;padding:12px;font-size:15px;min-height:70px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  ul{list-style:none;padding:0;margin:0}
+  li{display:flex;justify-content:space-between;padding:9px 2px;border-bottom:1px solid #f0f0f0;color:#444}
+  .msg{margin-top:12px;color:#07c160}
+  .err{color:#d93025}
+  a{color:#07c160}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p><a href="./">← Muse 邀请码共享池</a></p>
+  <h1>腾讯小元邀请码<br />共享池</h1>
+  <p class="lede">小元是腾讯元宝团队的个人 AI 助手，现在邀请制。没码的在这里免费领，有闲置码的放进来帮下一个人；领完回来报一声结果。不用登录，不收钱，卖码的别信。</p>
+  <div class="stats">
+    <div class="stat"><b id="available">—</b><span>个码可领</span></div>
+    <div class="stat"><b id="success">—</b><span>次兑换成功</span></div>
+    <div class="stat"><b id="total">—</b><span>个码放进来过</span></div>
+  </div>
+  <div class="card">
+    <h2>领一个码</h2>
+    <p class="hint">点按钮从池子里挑一个。领到尽快去小元 App 里填，回来反馈结果帮后面的人排雷。</p>
+    <button class="btn btn-primary" id="claimBtn">领邀请码</button>
+    <div id="codeBox" style="display:none;margin-top:16px">
+      <p class="code" id="codeText"></p>
+      <button class="btn btn-ghost" id="copyBtn">复制邀请码</button>
+      <div class="row">
+        <button class="btn btn-ghost" data-result="success">兑换成功</button>
+        <button class="btn btn-ghost" data-result="fail">这个码失效了</button>
+      </div>
+    </div>
+    <p class="msg" id="claimMsg"></p>
+  </div>
+  <div class="card">
+    <h2>放一个码进来</h2>
+    <p class="hint">把邀请码粘贴进来就行，整段邀请文字也可以，系统自动提取。放码免费，帮下一个人。</p>
+    <textarea id="submitText" placeholder="粘贴小元邀请码"></textarea>
+    <div class="row"><button class="btn btn-primary" id="submitBtn">放进池子</button></div>
+    <p class="msg" id="submitMsg"></p>
+  </div>
+  <div class="card">
+    <h2>排队进度</h2>
+    <p class="hint" id="queueHint">加载中…</p>
+    <ul id="queueList"></ul>
+  </div>
+  <p class="hint">小元官方入口：苹果 App Store 搜「小元 – 你的个人AI」，安卓应用宝/华为/小米/vivo 应用商店搜「小元-AI伙伴」，认准腾讯科技出品。没有公开领码渠道，收费卖码、代过资格的都是骗子。</p>
+</div>
+<script>
+var API = "https://muse-pool-api.dashusu912.workers.dev";
+var claimToken = null, claimCode = null;
+function $(id){return document.getElementById(id)}
+function api(path, body){
+  return fetch(API+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json()});
+}
+function load(){
+  api("/api/xy/stats").then(function(s){
+    $("available").textContent=s.available; $("success").textContent=s.success_total; $("total").textContent=s.submitted_total;
+  }).catch(function(){});
+  api("/api/xy/queue").then(function(q){
+    $("queueHint").textContent = q.total ? ("共 "+q.total+" 个码在排，只显示前 66 个（打码）") : "池子还是空的，有码的朋友放第一个进来。";
+    $("queueList").innerHTML = q.queue.map(function(r){
+      return "<li><span>"+r.position+". "+r.masked+"</span><span>被领 "+r.claim_count+" · 成功 "+r.success_count+"</span></li>";
+    }).join("");
+  }).catch(function(){ $("queueHint").textContent="加载失败，刷新试试"; });
+}
+$("claimBtn").addEventListener("click",function(){
+  api("/api/xy/claim",{}).then(function(r){
+    if(r.error){ $("claimMsg").textContent=r.error; $("claimMsg").className="msg err"; return; }
+    claimCode=r.code; claimToken=r.claim_token;
+    $("codeText").textContent=r.code; $("codeBox").style.display="block";
+    $("claimMsg").textContent="领到了，尽快去填，填完回来点结果。"; $("claimMsg").className="msg";
+    load();
+  });
+});
+$("copyBtn").addEventListener("click",function(){
+  if(claimCode && navigator.clipboard) navigator.clipboard.writeText(claimCode).then(function(){ $("claimMsg").textContent="已复制"; });
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-result]"),function(b){
+  b.addEventListener("click",function(){
+    if(!claimToken) return;
+    api("/api/xy/feedback",{claim_token:claimToken,result:b.getAttribute("data-result")}).then(function(){
+      $("claimMsg").textContent="谢谢反馈！"; load();
+    });
+  });
+});
+$("submitBtn").addEventListener("click",function(){
+  var t=$("submitText").value.trim(); if(!t) return;
+  api("/api/xy/submit",{text:t}).then(function(r){
+    if(r.error){ $("submitMsg").textContent=r.error; $("submitMsg").className="msg err"; return; }
+    $("submitMsg").textContent = r.added ? ("已放进池子："+r.masked+"，谢谢！") : "这个码已经在池子里了。";
+    $("submitMsg").className="msg"; $("submitText").value=""; load();
+  });
+});
+load();
+</script>
+</body>
+</html>
