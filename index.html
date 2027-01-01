@@ -204,9 +204,9 @@
   details{margin:0;padding:2px 14px 8px;border-radius:14px}
   summary{padding:9px 0 4px;min-height:38px;font-size:15px}
   .ad-slot{margin-top:14px;padding:10px}
-  .roxi-card{display:block;margin-top:14px;background:var(--surface);border:1.5px solid var(--accent);border-radius:14px;padding:12px 16px;text-decoration:none;color:var(--text);text-align:left}
-  .roxi-card b{display:block;font-size:16px;color:var(--accent)}
-  .roxi-card span{display:block;font-size:13px;color:var(--dim);margin-top:3px;line-height:1.55}
+  .roxi-card{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;background:linear-gradient(135deg,#0ea5a4,#2563eb);color:#fff;border-radius:14px;padding:13px 16px;text-decoration:none;font-weight:800;text-align:left}
+  .roxi-card b{font-size:16px;color:#fff;white-space:nowrap}
+  .roxi-card span{font-size:13px;font-weight:600;opacity:.95;text-align:right;line-height:1.5}
   footer{margin-top:22px}
   .side-nav{margin:10px 0}
   .side-card{min-height:58px;display:flex;flex-direction:column;justify-content:center}
@@ -223,7 +223,7 @@
   @media (max-width:640px){
     .steps{grid-template-columns:1fr}
     .side-card{flex:1 1 42%}
-    .xy-strip span{display:none}
+    .xy-strip span,.roxi-card span{display:none}
     h1{font-size:30px}
   }
 
